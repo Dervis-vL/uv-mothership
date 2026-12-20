@@ -1,0 +1,153 @@
+[project]
+name = "uv-mothership"
+version = "0.1.0"
+description = "The mother of all monorepos: tooling for Python monorepos built on uv workspaces."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Dervis van Leersum", email = "dervis.vanleersum@proton.me" }]
+requires-python = ">=3.12"
+keywords = ["uv", "monorepo", "workspace", "tooling", "versioning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Build Tools",
+]
+dependencies = [
+    "jinja2>=3.1.6",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+# `mother` inside a project (`uv run mother ...`),
+# `uv-mothership` so `uvx uv-mothership init` works without `--from`.
+mother = "mothership.adapters.cli:main"
+uv-mothership = "mothership.adapters.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mothership"
+
+# --- uv ---------------------------------------------------------------------
+[tool.uv]
+required-version = ">=0.13.15"
+exclude-newer = "1 week"
+
+[dependency-groups]
+dev = [
+    "bump-my-version>=1.8.7",
+    "deptry>=0.25.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "ty>=1.2.0",
+    "rust-just>=1.59",
+    "prek>=0.6.0",
+]
+
+# --- deptry -----------------------------------------------------------------
+[tool.deptry]
+per_rule_ignores = { DEP002 = ["pytest-cov"] }
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "-ra"]
+strict = true
+filterwarnings = ["error"]
+markers = [
+    "unit: in-process test against the source tree; counts towards coverage",
+    "integration: runs the built wheel as a user would; needs --integration",
+]
+tmp_path_retention_policy = "failed"
+
+# --- coverage ---------------------------------------------------------------
+[tool.coverage.run]
+branch = true
+source = ["mothership"]
+omit = ["*/mothership/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
+
+# --- ruff -------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # conflicts with the formatter
+    "FBT001", # typer options are boolean positional args by design
+    "FBT002",
+    "CPY001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004", "INP001", "S603", "S607", "SLF001", "EM101"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-bugbear]
+# typer declares options through default values
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
+
+# --- versioning -------------------------------------------------------------------
+[tool.bumpversion]
+# Versions: 0.2.0.dev0, 0.2.0.dev1, ... after each merge into dev, then 0.2.0 after the
+# merge into main. CI runs these bumps through `just bump dev` and `just bump release`.
+current_version = "0.1.0"
+parse = '''(?x)
+    (?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)
+    (?:\.(?P<stage>dev)(?P<dev>\d+))?
+'''
+serialize        = ["{major}.{minor}.{patch}.{stage}{dev}", "{major}.{minor}.{patch}"]
+commit           = true
+tag              = true
+tag_name         = "v{new_version}"
+tag_message      = "uv-mothership {new_version}"
+# CI skips pushes whose message starts with "chore(release):" (see the workflows).
+message          = "chore(release): bump {current_version} → {new_version}"
+commit_args      = "--no-verify"
+pre_commit_hooks = ["uv lock", "git add uv.lock"]  # the lock holds the project's version
+
+# `bump stage` turns a dev version into the stable one (0.2.0.dev3 -> 0.2.0).
+[tool.bumpversion.parts.stage]
+values         = ["dev", "stable"]
+optional_value = "stable"
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search   = 'version = "{current_version}"'
+replace  = 'version = "{new_version}"'
+
+# Only the stable bump releases the changelog and resets the scope; dev bumps leave
+# `[Unreleased]` and RELEASE alone, so they keep collecting until the release.
+[[tool.bumpversion.files]]
+filename      = "CHANGELOG.md"
+search        = "## [Unreleased]"
+replace       = """## [Unreleased]
+
+## [{new_version}] - {now:%Y-%m-%d}"""
+include_bumps = ["stage"]
+
+[[tool.bumpversion.files]]
+filename      = "release_scope.env"
+search        = "RELEASE=(patch|minor|major)"
+replace       = "RELEASE=placeholder"
+regex         = true
+include_bumps = ["stage"]

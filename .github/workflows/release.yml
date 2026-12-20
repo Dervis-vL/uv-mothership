@@ -1,0 +1,112 @@
+# After merging the release pull request into main: bump the dev version to stable
+# (release the changelog, reset the scope), commit and tag it on main, publish to PyPI
+# and GitHub, and merge main back into dev. No gates: they ran on the pull request.
+#
+# RELEASE_TOKEN pushes past the main and dev rulesets. PyPI needs no secret: it trusts
+# this workflow through trusted publishing (environment `pypi`).
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # Skip the bot's own commit: the stable version bump.
+    # The prefix is `message` in [tool.bumpversion]; `if:` cannot read it from there.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: ./.github/actions/setup
+      - run: just bump release
+      - run: just push-release main
+      - run: just build
+      - id: version
+        run: echo "tag=v$(uv version --short)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-pypi:
+    needs: bump
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/uv-mothership
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.bump.outputs.tag }}
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - run: just publish-pypi
+
+  publish-github:
+    needs: [bump, publish-pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.bump.outputs.tag }}
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - run: just publish-github
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  back-merge:
+    needs: bump
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dev-branch # never at the same time as a dev build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: ./.github/actions/setup
+      - name: Merge main back into dev, so dev has the stable version and changelog
+        env:
+          TAG: ${{ needs.bump.outputs.tag }}
+        run: |
+          git fetch origin main dev
+          git switch --force-create dev origin/dev
+          if ! git merge --no-ff --no-edit origin/main -m "chore(release): merge $TAG from main into dev"; then
+            git merge --abort
+            echo "::error::dev changed during the release and conflicts with main."
+            echo "Merge it yourself: git switch dev && git pull && git merge origin/main"
+            echo "Keep both changelogs' entries, keep $TAG's version, then push."
+            exit 1
+          fi
+          git push origin dev
+          echo "✓ dev has $TAG."
+
+  # Later: a docs job (build and publish the documentation site) after publish-github.

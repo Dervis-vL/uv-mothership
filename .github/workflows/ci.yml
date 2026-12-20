@@ -1,0 +1,52 @@
+# The quality gates, on every pull request into dev or main. They run only here: once a
+# pull request is merged, the dev build and the release trust these results (the
+# rulesets require branches to be up to date, so what merges is what was tested).
+#
+# Make only `ci-ok` a required status check: it passes when every gate passed.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # check-release compares the scope with the target branch
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python }}
+      # --integration: also build the wheel, install it on this Python and run it.
+      - run: just check --integration
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: just audit
+
+  ci-ok:
+    if: always()
+    needs: [check, audit]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every gate passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "Mothership is go."

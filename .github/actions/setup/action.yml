@@ -1,0 +1,33 @@
+# Shared by every job: uv, Python, the locked project with its tools (just among them)
+# on the PATH, and a git identity for the commits the release recipes make.
+name: Setup
+description: Install uv and Python, sync the project, and put its tools on the PATH.
+
+inputs:
+  python-version:
+    description: The Python to use; empty for the one in .python-version.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+
+    - name: Sync the project
+      shell: bash
+      run: uv sync --locked
+
+    - name: Put the project's tools on the PATH
+      shell: bash
+      run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+    - name: Commit as github-actions[bot]
+      shell: bash
+      run: |
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"

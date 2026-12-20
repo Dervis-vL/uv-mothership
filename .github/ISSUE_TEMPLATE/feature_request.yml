@@ -1,0 +1,34 @@
+name: Feature request
+description: An idea for a new command, option or improvement.
+title: "[Feature]: "
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Please check the [existing issues](../issues?q=is%3Aissue)
+        and the roadmap in the README first; your idea may already be planned.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: What you are trying to do in your monorepo, and what is hard about it today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like mothership to do?
+      description: The command, option or behaviour you have in mind. An example helps.
+      placeholder: |
+        mother members --deployables
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do now instead?
+      description: Workarounds, scripts or other tools you use today.

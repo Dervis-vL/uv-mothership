@@ -1,0 +1,36 @@
+# Run by prek (`uv run prek install`); compatible with pre-commit.
+exclude: \.env(\..+)?$
+default_install_hook_types: [pre-commit, pre-push]
+
+repos:
+  - repo: builtin
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-toml
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-format
+      - id: ruff-check
+        args: [--fix]
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.15
+    hooks:
+      - id: uv-lock
+        args: [--check]
+
+  - repo: local
+    hooks:
+      - id: ty-check
+        name: ty check
+        entry: .venv/bin/ty check
+        language: system
+        types: [python]
+        pass_filenames: false

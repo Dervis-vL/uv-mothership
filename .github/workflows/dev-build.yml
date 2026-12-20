@@ -1,0 +1,50 @@
+# After a merge into dev: bump to the next dev version (e.g. 0.2.0.dev3), commit and tag
+# it on dev, publish the wheel as a GitHub pre-release, and open the release pull
+# request into main if there is none. No gates: they ran on the pull request.
+#
+# RELEASE_TOKEN pushes past the dev ruleset, and unlike GITHUB_TOKEN its pushes and pull
+# requests start CI, so the release pull request is checked after every dev build.
+name: Dev build
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: write # the pre-release
+
+concurrency:
+  group: dev-branch # one writer on dev at a time, shared with the back-merge
+  cancel-in-progress: false
+
+jobs:
+  dev-build:
+    # Skip the bot's own commits: the version bump and the back-merge from main.
+    # The prefix is `message` in [tool.bumpversion]; `if:` cannot read it from there.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: dev # the latest dev, also when several merges queue up
+          fetch-depth: 0 # the tags: `bump dev` counts from the last stable release
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: ./.github/actions/setup
+      - run: just bump dev
+      - run: just push-release dev
+      - run: just build
+      - run: just publish-dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Open the release pull request dev → main, unless one is open
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          open="$(gh pr list --base main --head dev --state open --json url --jq '.[].url')"
+          if [[ -n "$open" ]]; then
+            echo "✓ Already open: $open"
+            exit 0
+          fi
+          gh pr create --base main --head dev \
+            --title "Release: merge dev into main" \
+            --body "Merging this releases the current dev version as stable: bump, tag, PyPI, GitHub release, and a merge back into dev. It updates with every merge into dev."

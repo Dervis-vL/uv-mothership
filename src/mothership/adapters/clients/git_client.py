@@ -1,0 +1,43 @@
+"""git, behind the `IVersionControl` port."""
+
+import pathlib
+
+from mothership.adapters.clients.process_runner import ProcessRunner
+from mothership.application import results
+
+
+class GitClient:
+    """Implements `IVersionControl` with the git command line."""
+
+    def __init__(self, runner: ProcessRunner) -> None:
+        """Create the client.
+
+        Args:
+            runner: Runs the git commands.
+        """
+        self._runner = runner
+
+    def is_repository(self, path: pathlib.Path) -> bool:
+        """Tell whether a path is inside a git work tree.
+
+        Args:
+            path: The directory to check.
+
+        Returns:
+            True inside a work tree; False outside one or if git is not installed.
+        """
+        return self._runner.output("git", "rev-parse", "--is-inside-work-tree", cwd=path) == "true"
+
+    def init(self, path: pathlib.Path) -> results.CommandResult:
+        """Run `git init` with `main` as the first branch.
+
+        Args:
+            path: The directory to initialise.
+
+        Returns:
+            git's result.
+
+        Raises:
+            ToolNotFoundError: If git is not installed.
+        """
+        return self._runner.run("git", "init", "--initial-branch=main", cwd=path)

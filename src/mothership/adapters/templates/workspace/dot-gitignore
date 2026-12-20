@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+wheels/
+*.DS_Store
+*.coverage
+
+# Environments
+.venv/
+.env
+.env.local
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ty_cache/
+
+# Test and coverage reports
+.coverage
+.coverage.*
+.coverage_data/
+coverage.xml
+test-report.xml
+htmlcov/
+__pypackages__
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

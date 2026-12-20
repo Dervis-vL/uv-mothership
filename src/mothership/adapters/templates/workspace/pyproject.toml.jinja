@@ -1,0 +1,57 @@
+# --- uv ---------------------------------------------------------------------
+# No [project] table: the root is a virtual workspace. It holds no code and is never
+# built or published; dependencies and metadata belong to the members.
+[tool.uv]
+{% if uv_version %}
+required-version = ">={{ uv_version }}"
+{% endif %}
+
+[tool.uv.workspace]
+members = [
+{% for group in groups %}
+    "{{ group }}/*",
+{% endfor %}
+]
+
+[dependency-groups]
+dev = [
+    "uv-mothership>={{ mothership_version }}",
+    "bump-my-version>=1.8.7",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-env>=1.10.1",
+]
+
+# --- mothership -------------------------------------------------------------
+# Settings for `mothership` commands. These are the defaults; change what you need.
+[tool.mothership.release]
+# Every member has this file, saying how its next release bumps: patch, minor or major.
+scope-file = "release_scope.env"
+scope-variable = "RELEASE"
+# Every member keeps a changelog with an [Unreleased] section.
+changelog = "CHANGELOG.md"
+# Git tag for a member release; {name} is the member's distribution name.
+tag-format = "{name}/v{version}"
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest]
+testpaths = [{% for group in groups %}"{{ group }}"{{ ", " if not loop.last }}{% endfor %}]
+addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
+filterwarnings = ["error"]
+
+[tool.pytest_env]
+# Environment variables set for every test run, e.g.
+# LOG_LEVEL = "DEBUG"
+
+# --- coverage ---------------------------------------------------------------
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+fail_under = {{ coverage }}
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@(abc\\.)?abstractmethod",
+]

@@ -1,0 +1,39 @@
+# {{ name }}
+
+A Python monorepo on [uv workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/),
+managed with [mothership](https://pypi.org/project/uv-mothership/).
+
+## Getting started
+
+```bash
+uv sync          # create .venv and install every member plus the dev tools
+uv run pytest    # run the tests of all members
+```
+
+Requires [uv](https://docs.astral.sh/uv/) and Python {{ python }} or newer (uv installs it for you).
+
+## Layout
+
+```
+{{ name }}/
+├── pyproject.toml   # workspace root: members, dev tools, shared tool config
+{% for group in groups %}
+{{ "├── %-17s# members, one directory per package" | format(group ~ "/") }}
+{% endfor %}
+└── README.md
+```
+
+Every directory under {% for group in groups %}`{{ group }}/`{{ ", " if not loop.last }}{% endfor %} with a
+`pyproject.toml` is a workspace member, picked up automatically.
+
+## Member conventions
+
+Each member is a package that mothership versions and releases on its own:
+
+- The directory name is the module name (`libs/data_utils` → `import data_utils`), and the
+  distribution name is the same with hyphens (`data-utils`).
+- `CHANGELOG.md` has an `[Unreleased]` section that collects changes until the next release.
+- `release_scope.env` says how the next release bumps: `RELEASE=patch`, `minor` or `major`.
+- Releases are tagged `<distribution-name>/v<version>`, e.g. `data-utils/v1.2.0`.
+
+These defaults live under `[tool.mothership]` in `pyproject.toml`.
