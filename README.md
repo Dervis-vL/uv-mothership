@@ -96,7 +96,3 @@ just setup
 just check   # format, lint, type check, tests (100% coverage)
 just check --integration
 ```
-
-## License
-
-MIT
