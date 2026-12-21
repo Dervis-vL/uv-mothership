@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- CI pipeline and documentation.
+
 ## [0.2.0] - 2026-12-21
 
 ### Changed
