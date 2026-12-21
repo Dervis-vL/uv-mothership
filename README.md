@@ -85,15 +85,14 @@ interface is the `mother` / `uv-mothership` command and the `[tool.mothership]` 
 - [ ] `test`: per-member pytest with combined coverage
 - [ ] `hooks`: wire checks into prek / pre-commit
 - [ ] `detach`: move a member into its own repository with its history
+- [ ] `adopt`: move an existing repository into the mothership monorepo
 - [ ] Documentation site: getting started, command pages, config reference
 
 ## Development
 
 ```bash
 uv sync
-uv run just check   # format, lint, type check, tests (100% coverage)
+just setup
+just check   # format, lint, type check, tests (100% coverage)
+just check --integration
 ```
-
-## License
-
-MIT
