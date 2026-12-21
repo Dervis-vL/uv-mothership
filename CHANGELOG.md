@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Changed
 
 - `mothership init`: the workspace root is now a virtual workspace, without a `[project]`
