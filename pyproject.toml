@@ -1,6 +1,6 @@
 [project]
 name = "uv-mothership"
-version = "0.2.0"
+version = "0.2.1.dev0"
 description = "The mother of all monorepos: tooling for Python monorepos built on uv workspaces."
 readme = "README.md"
 license = "MIT"
@@ -110,7 +110,7 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 [tool.bumpversion]
 # Versions: 0.2.0.dev0, 0.2.0.dev1, ... after each merge into dev, then 0.2.0 after the
 # merge into main. CI runs these bumps through `just bump dev` and `just bump release`.
-current_version = "0.2.0"
+current_version = "0.2.1.dev0"
 parse = '''(?x)
     (?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)
     (?:\.(?P<stage>dev)(?P<dev>\d+))?
