@@ -24,7 +24,7 @@ jobs:
     if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: dev # the latest dev, also when several merges queue up
           fetch-depth: 0 # the tags: `bump dev` counts from the last stable release
@@ -36,15 +36,19 @@ jobs:
       - run: just publish-dev
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Open the release pull request dev → main, unless one is open
+      # The release pull request comes from release/dev-to-main, a copy of dev at this
+      # build, never from dev itself: "Automatically delete head branches" deletes a
+      # pull request's head on merge, and dev must survive the release.
+      - name: Update release/dev-to-main and open the release pull request, unless one is open
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          open="$(gh pr list --base main --head dev --state open --json url --jq '.[].url')"
+          git push --force origin HEAD:refs/heads/release/dev-to-main
+          open="$(gh pr list --base main --head release/dev-to-main --state open --json url --jq '.[].url')"
           if [[ -n "$open" ]]; then
-            echo "✓ Already open: $open"
+            echo "✓ Already open, now at this build: $open"
             exit 0
           fi
-          gh pr create --base main --head dev \
+          gh pr create --base main --head release/dev-to-main \
             --title "Release: merge dev into main" \
-            --body "Merging this releases the current dev version as stable: bump, tag, PyPI, GitHub release, and a merge back into dev. It updates with every merge into dev."
+            --body "Merging this releases the current dev version as stable: bump, tag, PyPI, GitHub release, and a merge back into dev. Its branch, release/dev-to-main, follows dev after every dev build."

@@ -69,9 +69,10 @@ just check --integration   # also build the wheel and test it installed
    pre-release (try it: `uvx --from <wheel URL> mother --version`) and opens the release
    pull request `dev → main`, or updates the open one. The changelog and the scope stay
    as they are, so they keep collecting until the release.
-4. **Release pull request `dev → main`.** It stays open and follows `dev`; every update
-   runs all gates again. Merge it with a **merge commit** (never squash) when you want to
-   release.
+4. **Release pull request `dev → main`.** It comes from `release/dev-to-main`, a copy of
+   `dev` that every dev build moves forward, so merging it never deletes `dev` itself. It
+   stays open and follows `dev`; every update runs all gates again. Merge it with a
+   **merge commit** (never squash) when you want to release.
 5. **Release** (`release.yml`). The merge bumps `main` to the stable version
    (`1.0.0.dev0 → 1.0.0`): `[Unreleased]` becomes `## [1.0.0] - <date>` under a fresh
    `[Unreleased]`, and `RELEASE` goes back to `placeholder`. The bot commits and tags it on
