@@ -1,0 +1,15 @@
+# {{ name }}
+
+{% if description %}
+{{ description }}
+
+{% endif %}
+A member of this workspace, in `{{ group }}/{{ module }}/`:
+
+```python
+import {{ module }}
+```
+
+Record changes under `[Unreleased]` in [`{{ changelog }}`]({{ changelog }}), and set
+`{{ scope_variable }}` in `{{ scope_file }}` to how the next release bumps the version:
+`patch`, `minor` or `major`.

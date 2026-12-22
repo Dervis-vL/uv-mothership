@@ -8,7 +8,7 @@ import typer
 
 from mothership import __version__, factories
 from mothership.adapters.cli import console_output
-from mothership.adapters.cli.commands import init_command
+from mothership.adapters.cli.commands import init_command, new_command
 from mothership.domain import constants
 
 HELP = "🛸 The mother of all monorepos: tooling for Python monorepos on uv workspaces."
@@ -45,6 +45,7 @@ class MothershipCli:
         self.app.command("init", help="Create a new uv workspace monorepo, managed by mothership.")(
             self._init
         )
+        self.app.command("new", help="Add a member to the workspace you are in.")(self._new)
 
     def _root_callback(self) -> Callable[..., None]:
         """Build the callback for the top-level `--version` option.
@@ -132,6 +133,62 @@ class MothershipCli:
             coverage=coverage,
             yes=yes,
             git=git,
+            sync=sync,
+        )
+
+    def _new(  # noqa: PLR0913, PLR0917 - Typer: one parameter per CLI option
+        self,
+        member: Annotated[
+            str | None,
+            typer.Argument(
+                help=constants.MEMBER_ARGUMENT.help,
+                metavar=constants.MEMBER_ARGUMENT.name,
+                show_default=False,
+            ),
+        ] = None,
+        description: Annotated[
+            str | None,
+            typer.Option(
+                *constants.DESCRIPTION_OPTION.flags(), help=constants.DESCRIPTION_OPTION.help
+            ),
+        ] = None,
+        dependents: Annotated[
+            str | None,
+            typer.Option(
+                *constants.DEPENDENTS_OPTION.flags(), help=constants.DEPENDENTS_OPTION.help
+            ),
+        ] = None,
+        deploy: Annotated[
+            str | None,
+            typer.Option(*constants.DEPLOY_OPTION.flags(), help=constants.DEPLOY_OPTION.help),
+        ] = None,
+        templates: Annotated[
+            pathlib.Path | None,
+            typer.Option(*constants.TEMPLATES_OPTION.flags(), help=constants.TEMPLATES_OPTION.help),
+        ] = None,
+        yes: Annotated[
+            bool, typer.Option("--yes", "-y", help="Never prompt: use flags, then defaults.")
+        ] = False,
+        sync: Annotated[bool, typer.Option(help="Run `uv sync` after adding the member.")] = True,
+    ) -> None:
+        """Typer entry for `mother new`; see `NewCommand.run` for the arguments.
+
+        Args:
+            member: The `MEMBER` argument.
+            description: The `--description` flag.
+            dependents: The `--dependents` flag.
+            deploy: The `--deploy` flag.
+            templates: The `--templates` flag.
+            yes: The `--yes` flag.
+            sync: The `--sync/--no-sync` flag.
+        """
+        new_command.NewCommand(self._factory, self._output).run(
+            member,
+            description=description,
+            dependents=dependents,
+            deploy=deploy,
+            templates=templates,
+            yes=yes,
             sync=sync,
         )
 

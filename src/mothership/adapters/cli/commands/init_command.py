@@ -93,24 +93,6 @@ class InitCommand(base.CliCommand):
             case _:  # skipped, or already inside a repository: nothing to say
                 pass
 
-    def _report_sync(self, step: results.StepResult) -> None:
-        """Print the outcome of `uv sync`; a skipped step stays silent.
-
-        Args:
-            step: The outcome.
-        """
-        match step.status:
-            case enums.StepStatus.DONE:
-                self._output.success("Synced the workspace (uv.lock + .venv)")
-            case enums.StepStatus.TOOL_MISSING:
-                self._output.warning("uv not found; install it, then run `uv sync`")
-            case enums.StepStatus.FAILED:
-                # The files are written; a failed sync (offline, private index) is fixable.
-                self._output.warning("`uv sync` failed; fix the issue below, then rerun it")
-                self._output.verbatim(step.detail)
-            case _:
-                pass
-
     def _next_steps(self, directory: pathlib.Path, result: results.InitWorkspaceResult) -> None:
         """Print the commands the user runs next.
 

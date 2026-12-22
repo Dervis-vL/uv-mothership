@@ -14,7 +14,7 @@
 [uv workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/): from the first
 `init` to versioned releases, without a pile of hand-rolled scripts to maintain.
 
-> Status: alpha. Only `mothership init` exists so far; see the roadmap below.
+> Status: alpha. `init` and `new` exist so far; see the roadmap below.
 
 ## Quick start
 
@@ -60,6 +60,54 @@ code and is never built. Project metadata (description, authors, `requires-pytho
 to the members. Its `dev` dependency group holds `uv-mothership`, `pytest`, `pytest-env`,
 `pytest-cov` and `bump-my-version`.
 
+## Add a member
+
+From anywhere inside the workspace:
+
+```bash
+uv run mother new libs/data-utils -d "Shared data helpers" --deploy wheel --dependents web
+```
+
+This creates `libs/data_utils/` (the directory is the module name, the distribution name
+uses hyphens) with a `pyproject.toml`, `src/data_utils/`, a test, `CHANGELOG.md` and
+`release_scope.env`, then runs `uv sync`. Without arguments, `new` asks for what it needs.
+
+| Option | |
+| --- | --- |
+| `MEMBER` | `group/name`; a group the workspace does not cover yet is added to its members |
+| `-d, --description` | one-line description |
+| `--deploy` | how it ships: `wheel`, `image`, `bundle` (comma-separated), or `none` |
+| `--dependents` | existing members that depend on the new one: they get it as a workspace dependency |
+| `-t, --templates` | your own member template layers (default: `templates` in `[tool.mothership.new]`) |
+| `-y, --yes` / `--no-sync` | never prompt / skip `uv sync` |
+
+Everything else is derived: `requires-python` from `.python-version`, the author from git,
+the changelog, scope file and tag name from `[tool.mothership.release]`.
+
+The deploy kinds are recorded in the member's `pyproject.toml`
+(`[tool.mothership] deploy = ["image"]`) and decide its template and classifiers:
+
+| Kind | What ships | What `new` adds |
+| --- | --- | --- |
+| `none` | nothing on its own (e.g. a service used inside an app image) | `Private :: Do Not Upload` |
+| `wheel` | a wheel for a package index | `Typing :: Typed`, `[project.urls]` from the git remote |
+| `image` | a container image | a `Dockerfile`, `__main__.py`, `Private :: Do Not Upload` |
+| `bundle` | its wheel plus its workspace dependencies (e.g. a Databricks job) | `Private :: Do Not Upload` |
+
+Set a default per group in the root `pyproject.toml`:
+
+```toml
+[tool.mothership.groups]
+apps = { deploy = ["image"] }
+libs = { deploy = ["wheel"] }
+```
+
+A member template is a directory of layers: `member/` (the base), then `member-wheel/`,
+`member-image/` and `member-bundle/` for what each deploy kind adds; any layer you leave
+out is mothership's own. Files ending in `.jinja` (and all paths) are rendered with
+variables such as `{{ name }}` and `{{ module }}`, other files are copied as they are. See
+[docs/use-cases/new.md](docs/use-cases/new.md) for every variable and rule.
+
 ### A tool, not a library
 
 uv-mothership is a command-line tool: add it as a dev dependency (`init` does) or run it
@@ -77,7 +125,7 @@ interface is the `mother` / `uv-mothership` command and the `[tool.mothership]` 
 ## Roadmap
 
 - [x] `init`: create a workspace root
-- [ ] `new`: scaffold a member (`CHANGELOG.md`, `release_scope.env`, `[tool.bumpversion]`)
+- [x] `new`: add a member (`CHANGELOG.md`, `release_scope.env`, `[tool.bumpversion]`)
 - [ ] `members`: list members, modules and deployables
 - [ ] `changed` / `affected`: members changed since their last tag, plus dependents
 - [ ] `version`: validate changelogs and scopes, bump affected members, tag

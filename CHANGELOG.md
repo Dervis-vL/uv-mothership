@@ -6,9 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mother new`: add a member to the workspace you are in, e.g.
+  `mother new libs/data-utils`. It writes the member's `pyproject.toml` (with
+  bump-my-version settings), source, test, `CHANGELOG.md` and `release_scope.env`, fills
+  them in from the workspace (`.python-version`, `[tool.mothership.release]`, the git
+  author), and runs `uv sync`. `--dependents` makes existing members depend on it, and a
+  new group is added to the workspace members.
+- `mother new --deploy`: say how a member ships (`wheel`, `image`, `bundle` or `none`).
+  The kinds are recorded in the member's `[tool.mothership] deploy` and set its
+  classifiers (`Private :: Do Not Upload` for anything that is not a wheel). An `image`
+  member gets a `Dockerfile` and a `__main__.py`, and adding a member reminds you which
+  Dockerfiles to update. Defaults per group come from `[tool.mothership.groups]`, whose
+  keys must be valid group directory names (`apps`, not `Apps`).
+- `mother new --templates` or `[tool.mothership.new] templates`: your own member
+  template layers (`member/`, `member-wheel/`, `member-image/`, `member-bundle/`); any
+  layer you leave out is mothership's own.
+- `mother init`: the root `pyproject.toml` has `[tool.mothership.groups]` and
+  `[tool.mothership.new]` tables, with examples commented out.
+
 ### Fixed
 
 - CI pipeline and documentation.
+- Error messages that contain square brackets (`[tool.uv.workspace]`) are printed in
+  full instead of losing the bracketed text.
 
 ## [0.2.0] - 2026-12-21
 

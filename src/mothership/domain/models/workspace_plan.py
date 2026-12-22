@@ -1,30 +1,18 @@
-"""The files a scaffold will create, decided before anything touches the disk."""
+"""The files `init` will create for a new workspace, decided before anything touches the disk."""
 
+import dataclasses
 import pathlib
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Self
 
 from mothership.domain import constants
+from mothership.domain.models import planned_file
 from mothership.domain.models import workspace_spec as ws_spec
 
 
-@dataclass(frozen=True, slots=True)
-class PlannedFile:
-    """A file to create, relative to the target directory.
-
-    Attributes:
-        path: Where the file goes, relative to the target directory.
-        content: The file's text.
-    """
-
-    path: pathlib.PurePosixPath
-    content: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class ScaffoldPlan:
-    """Every file a directory gets, plus where they go.
+@dataclasses.dataclass(frozen=True, slots=True)
+class WorkspacePlan:
+    """Every file a new workspace root gets, plus where they go.
 
     Attributes:
         root: The target directory.
@@ -34,11 +22,14 @@ class ScaffoldPlan:
 
     root: pathlib.Path
     spec: ws_spec.WorkspaceSpec
-    files: tuple[PlannedFile, ...]
+    files: tuple[planned_file.PlannedFile, ...]
 
     @classmethod
-    def for_workspace(
-        cls, root: pathlib.Path, spec: ws_spec.WorkspaceSpec, rendered: Iterable[PlannedFile]
+    def build(
+        cls,
+        root: pathlib.Path,
+        spec: ws_spec.WorkspaceSpec,
+        rendered: Iterable[planned_file.PlannedFile],
     ) -> Self:
         """Complete the rendered templates with the workspace's own rules.
 
@@ -54,7 +45,8 @@ class ScaffoldPlan:
             The plan, with files sorted by path.
         """
         placeholders = (
-            PlannedFile(pathlib.PurePosixPath(group) / constants.GITKEEP) for group in spec.groups
+            planned_file.PlannedFile(pathlib.PurePosixPath(group) / constants.GITKEEP)
+            for group in spec.groups
         )
         files = sorted([*rendered, *placeholders], key=lambda planned: planned.path)
         return cls(root=root, spec=spec, files=tuple(files))
@@ -64,7 +56,7 @@ class ScaffoldPlan:
         """The relative paths of all planned files."""
         return tuple(planned.path for planned in self.files)
 
-    def target(self, planned: PlannedFile) -> pathlib.Path:
+    def target(self, planned: planned_file.PlannedFile) -> pathlib.Path:
         """Return the absolute path a planned file is written to.
 
         Args:

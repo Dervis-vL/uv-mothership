@@ -1,0 +1,11 @@
+"""Tests for `{{ module }}.__main__`."""
+
+import pytest
+
+from {{ module }} import __main__
+
+
+def test_main_starts(capsys: pytest.CaptureFixture[str]) -> None:
+    """The entry point the image runs starts."""
+    __main__.main()
+    assert "{{ name }}" in capsys.readouterr().out
