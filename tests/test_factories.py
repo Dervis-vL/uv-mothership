@@ -3,7 +3,7 @@
 import pytest
 
 from mothership import factories
-from mothership.application.use_cases import init_workspace
+from mothership.application.use_cases import init_workspace, new_member
 
 pytestmark = pytest.mark.unit
 
@@ -19,3 +19,15 @@ def test_factory_wires_the_init_use_case() -> None:
     # THEN it builds one that knows mothership's version
     assert isinstance(use_case, init_workspace.InitWorkspaceUseCase)
     assert use_case._mothership_version
+
+
+def test_factory_wires_the_new_use_case() -> None:
+    """The factory builds the new member use case."""
+    # GIVEN the real factory
+    factory = factories.UseCaseFactory()
+
+    # WHEN asking it for the new member use case
+    use_case = factory.new_member()
+
+    # THEN it builds one
+    assert isinstance(use_case, new_member.NewMemberUseCase)

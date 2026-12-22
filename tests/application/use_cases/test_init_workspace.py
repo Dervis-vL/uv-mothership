@@ -7,8 +7,8 @@ import pytest
 
 from mothership.application import results
 from mothership.application.use_cases import init_workspace
-from mothership.domain import enums, exceptions
-from mothership.domain.models import scaffold_plan, values, workspace_spec
+from mothership.domain import enums, exceptions, models
+from mothership.domain.models import planned_file, values, workspace_spec
 
 pytestmark = pytest.mark.unit
 
@@ -40,13 +40,18 @@ class FakeRenderer:
         """Start without calls."""
         self.calls: list[tuple[enums.TemplateKind, dict[str, object]]] = []
 
+    def variables(self, template: enums.TemplateKind | pathlib.Path) -> frozenset[str]:
+        """Not used by init: the workspace template is mothership's own."""
+        raise NotImplementedError(template)
+
     def render(
-        self, kind: enums.TemplateKind, context: Mapping[str, object]
-    ) -> list[scaffold_plan.PlannedFile]:
+        self, template: enums.TemplateKind | pathlib.Path, context: Mapping[str, object]
+    ) -> list[planned_file.PlannedFile]:
         """Record the call and return a single rendered file."""
-        self.calls.append((kind, dict(context)))
+        assert isinstance(template, enums.TemplateKind)
+        self.calls.append((template, dict(context)))
         return [
-            scaffold_plan.PlannedFile(
+            planned_file.PlannedFile(
                 pathlib.PurePosixPath("pyproject.toml"), f"name = {context['name']}"
             )
         ]
@@ -73,6 +78,14 @@ class FakeVersionControl:
             raise exceptions.ToolNotFoundError("git")
         self.initialised.append(path)
         return self.result
+
+    def author(self, path: pathlib.Path) -> models.Author | None:
+        """Not used by init: the root has no authors."""
+        raise NotImplementedError(path)
+
+    def repository_url(self, path: pathlib.Path) -> models.RepositoryUrl | None:
+        """Not used by init."""
+        raise NotImplementedError(path)
 
 
 class FakePackageManager:
@@ -129,6 +142,7 @@ def test_plan_renders_the_workspace_templates_with_tool_versions() -> None:
     assert context["name"] == "hadleys-hope"
     assert context["uv_version"] == "0.13.15"
     assert context["mothership_version"] == "9.9.9"
+    assert context["scope_variable"] == "RELEASE"
     assert pathlib.PurePosixPath("apps/.gitkeep") in plan.paths
 
 

@@ -1,6 +1,7 @@
 """Everything the CLI prints, in one consistent voice."""
 
 from rich.console import Console
+from rich.markup import escape
 
 
 class ConsoleOutput:
@@ -47,10 +48,13 @@ class ConsoleOutput:
     def error(self, message: str) -> None:
         """Print a problem that stops the command, in red.
 
+        The message is plain text, not markup: error messages quote TOML tables such as
+        `[tool.uv.workspace]`, which Rich would otherwise swallow as style tags.
+
         Args:
             message: The message.
         """
-        self._stderr.print(f"[red]✗ {message}[/red]")
+        self._stderr.print(f"[red]✗ {escape(message)}[/red]")
 
     def verbatim(self, text: str) -> None:
         """Print a tool's own output to stderr exactly as it is, without markup.

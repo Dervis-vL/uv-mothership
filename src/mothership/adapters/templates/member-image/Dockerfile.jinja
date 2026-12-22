@@ -1,0 +1,54 @@
+# The {{ name }} image. Build it from the workspace root:
+#   docker build -f {{ group }}/{{ module }}/Dockerfile -t {{ name }} .
+#
+# `uv sync --locked` needs the pyproject.toml of every workspace member, so they are all
+# listed below: when a member is added, add its line here (`mother new` reminds you).
+FROM python:{{ python }}-slim AS builder
+
+COPY --from=ghcr.io/astral-sh/uv:{{ uv_version or "latest" }} /uv /bin/uv
+
+WORKDIR /app
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=0
+
+# Copy workspace first; this layer is cached unless deps change
+COPY pyproject.toml uv.lock ./
+{% for member in members %}
+COPY {{ member }}/pyproject.toml {{ member }}/README.md {{ member }}/
+{% endfor %}
+
+# Install external dependencies without the workspace packages themselves
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --package {{ name }} --no-dev --locked --no-install-workspace
+
+# Copy only the source trees needed by {{ name }}: add the src of each workspace
+# member it depends on
+COPY {{ group }}/{{ module }}/src {{ group }}/{{ module }}/src
+
+# Install workspace packages as non-editable wheels so only .venv is needed at runtime
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --package {{ name }} --no-dev --locked --no-editable
+
+
+FROM python:{{ python }}-slim AS production
+
+WORKDIR /app
+
+COPY --from=builder /app/.venv /app/.venv
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1
+
+# No installer at runtime: the app runs from /app/.venv, which uv built without pip.
+RUN rm -rf /usr/local/lib/python3*/site-packages/pip \
+           /usr/local/lib/python3*/site-packages/pip-*.dist-info \
+           /usr/local/lib/python3*/ensurepip \
+           /usr/local/bin/pip /usr/local/bin/pip3* && \
+    groupadd --system appgroup && \
+    useradd --system --gid appgroup --create-home --home-dir /home/appuser appuser
+
+USER appuser
+
+CMD ["python", "-m", "{{ module }}"]

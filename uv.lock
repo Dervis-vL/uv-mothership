@@ -919,11 +919,12 @@ wheels = [
 
 [[package]]
 name = "uv-mothership"
-version = "0.2.0"
+version = "0.3.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "jinja2" },
     { name = "rich" },
+    { name = "tomlkit" },
     { name = "typer" },
 ]
 
@@ -943,6 +944,7 @@ dev = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "rich", specifier = ">=15.0.0" },
+    { name = "tomlkit", specifier = ">=0.15.3" },
     { name = "typer", specifier = ">=0.29.3" },
 ]
 

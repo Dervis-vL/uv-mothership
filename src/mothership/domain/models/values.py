@@ -1,10 +1,12 @@
-"""Value objects for what a user chooses for a new workspace.
+"""Value objects for what a user chooses for a new workspace or member.
 
 Each value object validates itself on construction, so an invalid instance cannot exist.
 `parse` turns raw user input (a flag or a prompt answer) into a value object, normalising
 it first where that is friendly, e.g. `"Pizza_Map"` becomes the project name `pizza-map`.
 """
 
+import keyword
+import pathlib
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -52,6 +54,24 @@ class ProjectName:
         if not cls._PATTERN.fullmatch(normalised):
             raise cls._invalid(raw)
         return cls(normalised)
+
+    @classmethod
+    def parse_many(cls, raw: str | Iterable[str]) -> tuple[Self, ...]:
+        """Parse a comma-separated string or an iterable of names.
+
+        Args:
+            raw: E.g. `"web, data_utils"`; empty items are ignored.
+
+        Returns:
+            The names, normalised (`data_utils` -> `data-utils`), each kept once, in the
+            order given.
+
+        Raises:
+            InvalidValueError: If a name is not a valid project name.
+        """
+        items = raw.split(",") if isinstance(raw, str) else raw
+        names = (cls.parse(item.strip()) for item in items if item.strip())
+        return tuple(dict.fromkeys(names))
 
     @staticmethod
     def _invalid(shown: str) -> exceptions.InvalidValueError:
@@ -129,7 +149,7 @@ class PythonVersion:
 
 
 @dataclass(frozen=True, slots=True)
-class MemberGroups:
+class GroupNames:
     """The directories that hold workspace members, e.g. `apps`, `libs`, `services`.
 
     Attributes:
@@ -151,11 +171,7 @@ class MemberGroups:
             msg = "give at least one member directory name, e.g. 'libs'"
             raise exceptions.InvalidValueError(msg)
         for name in self.names:
-            if not self._PATTERN.fullmatch(name):
-                msg = (
-                    f"'{name}' is not a valid directory name: use lowercase letters, digits and _."
-                )
-                raise exceptions.InvalidValueError(msg)
+            self.check(name)
         if len(set(self.names)) != len(self.names):
             msg = f"member directories must be unique, got {', '.join(self.names)}"
             raise exceptions.InvalidValueError(msg)
@@ -176,6 +192,21 @@ class MemberGroups:
         """
         items = raw.split(",") if isinstance(raw, str) else raw
         return cls(tuple(item.strip().strip("/") for item in items if item.strip()))
+
+    @classmethod
+    def check(cls, name: str) -> None:
+        """Check one group name: the rule every group directory follows.
+
+        Args:
+            name: E.g. `libs`.
+
+        Raises:
+            InvalidValueError: If it is not lowercase letters, digits and `_`, starting
+                with a letter.
+        """
+        if not cls._PATTERN.fullmatch(name):
+            msg = f"'{name}' is not a valid directory name: use lowercase letters, digits and _."
+            raise exceptions.InvalidValueError(msg)
 
     def __iter__(self) -> Iterator[str]:
         """Iterate over the directory names."""
@@ -232,3 +263,149 @@ class CoverageThreshold:
     def __str__(self) -> str:
         """Return the threshold as a number."""
         return str(self.percent)
+
+
+@dataclass(frozen=True, slots=True)
+class MemberPath:
+    """Where a new member goes and what it is called, e.g. `libs/data-utils`.
+
+    The member's directory is its module name (`libs/data_utils`) and its distribution
+    name uses hyphens (`data-utils`).
+
+    Attributes:
+        group: The member directory it goes in, e.g. `libs`.
+        name: The member's distribution name, e.g. `data-utils`.
+    """
+
+    group: str
+    name: ProjectName
+
+    _EXAMPLE: ClassVar[str] = "libs/data-utils"
+
+    def __post_init__(self) -> None:
+        """Reject a malformed group, or a name that cannot be a Python module.
+
+        Raises:
+            InvalidValueError: If the group is not a valid member directory, or the
+                module name is not a Python identifier or is a keyword.
+        """
+        GroupNames.check(self.group)
+        if not self.module.isidentifier() or keyword.iskeyword(self.module):
+            msg = (
+                f"'{self.name}' cannot be a member name: its module '{self.module}' must be a "
+                "Python identifier (start with a letter, not a keyword)"
+            )
+            raise exceptions.InvalidValueError(msg)
+
+    @classmethod
+    def parse(cls, raw: str) -> Self:
+        """Parse `group/name` as typed, e.g. `"libs/Data_Utils"` -> `libs/data-utils`.
+
+        Args:
+            raw: The member as typed.
+
+        Returns:
+            The member path, with the name normalised.
+
+        Raises:
+            InvalidValueError: If it is not `group/name`, or either part is invalid.
+        """
+        parts = [part.strip() for part in raw.strip().strip("/").split("/")]
+        if len(parts) != 2:  # noqa: PLR2004 - exactly a group and a name
+            msg = f"give the new member as group/name, e.g. {cls._EXAMPLE}"
+            raise exceptions.InvalidValueError(msg)
+        group, name = parts
+        return cls(group, ProjectName.parse(name))
+
+    @property
+    def module(self) -> str:
+        """The member's import name, e.g. `data_utils`."""
+        return self.name.value.replace("-", "_")
+
+    @property
+    def directory(self) -> pathlib.PurePosixPath:
+        """The member's directory relative to the workspace root, e.g. `libs/data_utils`."""
+        return pathlib.PurePosixPath(self.group, self.module)
+
+    def __str__(self) -> str:
+        """Return the member as `group/name`."""
+        return f"{self.group}/{self.name}"
+
+
+@dataclass(frozen=True, slots=True)
+class RepositoryUrl:
+    """The web address of a git repository, e.g. `https://github.com/owner/repo`.
+
+    Attributes:
+        value: The `https://` address, without credentials or a `.git` suffix.
+    """
+
+    value: str
+
+    _HTTPS: ClassVar[re.Pattern[str]] = re.compile(r"https://(?:[^@/]+@)?(?P<rest>[^@\s]+)")
+    _SSH: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?:ssh://)?[\w.-]+@(?P<host>[\w.-]+)[:/](?P<path>[^:\s]+)"
+    )
+    _UNMAPPABLE: ClassVar[tuple[str, ...]] = ("ssh.dev.azure.com", "vs-ssh.visualstudio.com")
+    """SSH hosts whose web address is not the SSH path, e.g. Azure DevOps."""
+
+    @classmethod
+    def from_remote(cls, remote: str) -> Self | None:
+        """Turn a git remote URL into the repository's web address.
+
+        Args:
+            remote: E.g. `git@github.com:owner/repo.git` or `https://github.com/owner/repo`.
+
+        Returns:
+            The web address, or None if it cannot be worked out from the remote.
+        """
+        remote = remote.strip()
+        https = cls._HTTPS.fullmatch(remote)
+        ssh = cls._SSH.fullmatch(remote)
+        if https is not None:
+            rest = https.group("rest")
+        elif ssh is not None and ssh.group("host") not in cls._UNMAPPABLE:
+            rest = f"{ssh.group('host')}/{ssh.group('path')}"
+        else:
+            return None
+        return cls("https://" + rest.removesuffix("/").removesuffix(".git"))
+
+    def __str__(self) -> str:
+        """Return the address."""
+        return self.value
+
+
+@dataclass(frozen=True, slots=True)
+class Author:
+    """Who writes a new member, as `[project].authors` lists them.
+
+    Attributes:
+        name: The author's name.
+        email: The author's email address, or empty if unknown.
+    """
+
+    name: str
+    email: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class BuildBackend:
+    """The `uv_build` requirement for a new member, pinned to the installed uv's minor.
+
+    uv recommends `uv_build>=X.Y.Z,<X.(Y+1)`, as `uv init` writes it.
+
+    Attributes:
+        uv_version: The installed uv version, e.g. `0.13.15`, or None if unknown.
+    """
+
+    uv_version: str | None = None
+
+    _VERSION: ClassVar[re.Pattern[str]] = re.compile(r"(\d+)\.(\d+)\.\d+")
+
+    def __str__(self) -> str:
+        """Return the requirement, e.g. `uv_build>=0.13.15,<0.14`; unpinned if unknown."""
+        match = self._VERSION.fullmatch(self.uv_version or "")
+        if match is None:
+            return "uv_build"
+        major, minor = int(match.group(1)), int(match.group(2))
+        return f"uv_build>={self.uv_version},<{major}.{minor + 1}"

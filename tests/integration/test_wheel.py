@@ -197,3 +197,50 @@ class TestInstalledWheel:
         assert result.returncode == 1
         assert _files(workspace) == ["pyproject.toml"]
         assert (workspace / "pyproject.toml").read_text() == "# Weyland-Yutani property\n"
+
+    def test_new_adds_a_member(self, mother: InstalledMother, tmp_path: pathlib.Path) -> None:
+        """`new` renders the member template from inside the wheel into a workspace."""
+        # GIVEN a workspace made by init
+        workspace = tmp_path / "nostromo"
+        init = mother.run(
+            "mother", "init", str(workspace), "-y", "--no-git", "--no-sync", cwd=tmp_path
+        )
+        assert init.returncode == 0, init.stderr
+
+        # WHEN adding a member from inside the workspace
+        result = mother.run("mother", "new", "libs/data-utils", "-y", "--no-sync", cwd=workspace)
+
+        # THEN every member file is written
+        assert result.returncode == 0, result.stderr
+        assert _files(workspace / "libs" / "data_utils") == [
+            "CHANGELOG.md",
+            "README.md",
+            "pyproject.toml",
+            "release_scope.env",
+            "src/data_utils/__init__.py",
+            "src/data_utils/py.typed",
+            "tests/test_data_utils.py",
+        ]
+
+    def test_new_adds_an_image_member(
+        self, mother: InstalledMother, tmp_path: pathlib.Path
+    ) -> None:
+        """`new --deploy image` adds mothership's image layer from inside the wheel."""
+        # GIVEN a workspace made by init
+        workspace = tmp_path / "sulaco"
+        init = mother.run(
+            "mother", "init", str(workspace), "-y", "--no-git", "--no-sync", cwd=tmp_path
+        )
+        assert init.returncode == 0, init.stderr
+
+        # WHEN adding an image member
+        result = mother.run(
+            "mother", "new", "apps/web", "--deploy", "image", "-y", "--no-sync", cwd=workspace
+        )
+
+        # THEN it has a Dockerfile and an entry point, and records that it is an image
+        assert result.returncode == 0, result.stderr
+        files = _files(workspace / "apps" / "web")
+        assert {"Dockerfile", "src/web/__main__.py", "tests/test_web_main.py"} <= set(files)
+        toml = tomllib.loads((workspace / "apps" / "web" / "pyproject.toml").read_text())
+        assert toml["tool"]["mothership"]["deploy"] == ["image"]

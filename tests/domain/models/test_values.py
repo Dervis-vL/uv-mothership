@@ -128,7 +128,7 @@ def test_groups_from_a_string() -> None:
     raw = "apps, libs/ ,services"
 
     # WHEN parsing them
-    groups = values.MemberGroups.parse(raw)
+    groups = values.GroupNames.parse(raw)
 
     # THEN they come out clean, in order
     assert groups.names == ("apps", "libs", "services")
@@ -142,7 +142,7 @@ def test_groups_from_an_iterable() -> None:
     raw = ["libs"]
 
     # WHEN parsing it
-    groups = values.MemberGroups.parse(raw)
+    groups = values.GroupNames.parse(raw)
 
     # THEN that group is kept
     assert groups.names == ("libs",)
@@ -164,7 +164,7 @@ def test_bad_groups(raw: str, message: str) -> None:
 
     # WHEN parsing them
     with pytest.raises(exceptions.InvalidValueError) as exc:
-        values.MemberGroups.parse(raw)
+        values.GroupNames.parse(raw)
 
     # THEN the error says what is wrong
     assert message in str(exc.value)
@@ -220,3 +220,142 @@ def test_bad_coverage(raw: str | int, message: str) -> None:
 
     # THEN the error says what is wrong
     assert message in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("raw", "group", "name"),
+    [
+        ("libs/data-utils", "libs", "data-utils"),
+        (" libs/Data_Utils/ ", "libs", "data-utils"),
+        ("apps / web", "apps", "web"),
+    ],
+)
+def test_member_path_is_parsed(raw: str, group: str, name: str) -> None:
+    """`group/name` is split, trimmed and the name normalised."""
+    # GIVEN a member as typed: `raw`
+
+    # WHEN parsing it
+    path = values.MemberPath.parse(raw)
+
+    # THEN the group and the normalised name come out
+    assert path.group == group
+    assert path.name == values.ProjectName(name)
+
+
+def test_member_path_derives_module_and_directory() -> None:
+    """The module uses underscores, and the directory is the group plus the module."""
+    # GIVEN a member with a hyphenated name
+    path = values.MemberPath("libs", values.ProjectName("data-utils"))
+
+    # WHEN asking for its module, directory and text
+    derived = (path.module, str(path.directory), str(path))
+
+    # THEN the module uses underscores and the text keeps the distribution name
+    assert derived == ("data_utils", "libs/data_utils", "libs/data-utils")
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("data-utils", "give the new member as group/name"),
+        ("libs/data/utils", "give the new member as group/name"),
+        ("", "give the new member as group/name"),
+        ("Libs/x", "'Libs' is not a valid directory name"),
+        ("libs/!!", "not a valid project name"),
+        ("libs/3d-tools", "module '3d_tools' must be a Python identifier"),
+        ("libs/class", "module 'class' must be a Python identifier"),
+    ],
+)
+def test_bad_member_paths(raw: str, message: str) -> None:
+    """A member that is not `group/name`, or cannot be a Python module, is rejected."""
+    # GIVEN an unusable member: `raw`
+
+    # WHEN parsing it
+    with pytest.raises(exceptions.InvalidValueError) as exc:
+        values.MemberPath.parse(raw)
+
+    # THEN the error says why
+    assert message in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "raw", ["web, data_utils, ,web", ["web", "Data-Utils", " "]], ids=["string", "iterable"]
+)
+def test_project_names_are_parsed_many_once_each(raw: str | list[str]) -> None:
+    """Names are normalised, blanks dropped and repeats kept once, in the order given."""
+    # GIVEN names as typed: `raw`
+
+    # WHEN parsing them
+    names = values.ProjectName.parse_many(raw)
+
+    # THEN each normalised name appears once
+    assert names == (values.ProjectName("web"), values.ProjectName("data-utils"))
+
+
+def test_project_names_parsed_many_reject_a_bad_name() -> None:
+    """A name that cannot be a project name is rejected."""
+    # GIVEN a list with an unusable name
+    raw = "web, !!"
+
+    # WHEN parsing it
+    with pytest.raises(exceptions.InvalidValueError) as exc:
+        values.ProjectName.parse_many(raw)
+
+    # THEN the error quotes it
+    assert "'!!' is not a valid project name" in str(exc.value)
+
+
+def test_author_email_is_optional() -> None:
+    """An author can be known by name only."""
+    # GIVEN only a name
+    name = "Ellen Ripley"
+
+    # WHEN building the author
+    author = values.Author(name)
+
+    # THEN the email is empty
+    assert author.email == ""
+
+
+@pytest.mark.parametrize(
+    ("uv_version", "expected"),
+    [
+        ("0.13.15", "uv_build>=0.13.15,<0.14"),
+        ("1.9.0", "uv_build>=1.9.0,<1.10"),
+        (None, "uv_build"),
+        ("0.13", "uv_build"),
+    ],
+)
+def test_build_backend_follows_the_uv_minor(uv_version: str | None, expected: str) -> None:
+    """`uv_build` is pinned to the installed uv's minor, or left unpinned if unknown."""
+    # GIVEN an installed uv version: `uv_version`
+    backend = values.BuildBackend(uv_version)
+
+    # WHEN writing the requirement
+    requirement = str(backend)
+
+    # THEN it is pinned below the next minor
+    assert requirement == expected
+
+
+@pytest.mark.parametrize(
+    ("remote", "expected"),
+    [
+        ("git@github.com:weyland/nostromo.git", "https://github.com/weyland/nostromo"),
+        ("https://github.com/weyland/nostromo.git\n", "https://github.com/weyland/nostromo"),
+        ("https://token@gitlab.com/weyland/nostromo/", "https://gitlab.com/weyland/nostromo"),
+        ("ssh://git@codeberg.org/weyland/nostromo.git", "https://codeberg.org/weyland/nostromo"),
+        ("https://org@dev.azure.com/org/p/_git/r", "https://dev.azure.com/org/p/_git/r"),
+        ("git@ssh.dev.azure.com:v3/org/p/r", None),
+        ("/srv/git/nostromo.git", None),
+    ],
+)
+def test_repository_url_from_a_remote(remote: str, expected: str | None) -> None:
+    """HTTPS and SSH remotes become a web address; others (and Azure SSH) give none."""
+    # GIVEN a git remote: `remote`
+
+    # WHEN turning it into a web address
+    url = values.RepositoryUrl.from_remote(remote)
+
+    # THEN it is the address, without credentials or .git, or there is none
+    assert (None if url is None else str(url)) == expected

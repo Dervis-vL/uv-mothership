@@ -43,6 +43,32 @@ class Question[T]:
         text = ", ".join(map(str, default)) if isinstance(default, tuple) else str(default)
         return Question(option.flag, option.label, text, parse)
 
+    @classmethod
+    def from_argument[U](
+        cls, argument: models.Argument, parse: Callable[[str], U]
+    ) -> "Question[U]":
+        """Build the question for a positional argument, asked when it is left out.
+
+        Args:
+            argument: The argument object that holds the name, label and default.
+            parse: Turns the raw text into a domain value; raises `InvalidValueError`.
+
+        Returns:
+            The question, named after the argument in errors.
+        """
+        return Question(argument.name, argument.label, argument.default, parse)
+
+    def parsed_by[U](self, parse: Callable[[str], U]) -> "Question[U]":
+        """Return the same question with another parser, e.g. one that knows the workspace.
+
+        Args:
+            parse: Turns the raw text into a domain value; raises `InvalidValueError`.
+
+        Returns:
+            A copy of this question.
+        """
+        return Question(self.option, self.label, self.default, parse)
+
     def with_default(self, default: str) -> Self:
         """Return the same question with another default.
 

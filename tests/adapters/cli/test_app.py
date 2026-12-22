@@ -34,8 +34,9 @@ def test_no_args_shows_help(
     # WHEN running it without arguments
     result = runner.invoke(app, [])
 
-    # THEN the help lists the init command
+    # THEN the help lists the commands
     assert "init" in result.output
+    assert "new" in result.output
 
 
 def test_main_entry_point(
