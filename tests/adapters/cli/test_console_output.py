@@ -22,9 +22,9 @@ def test_console_output_styles_and_streams() -> None:
     output.info("hello")
     output.success("done")
     output.warning("careful")
-    output.error("broken")
+    output.error("broken [tool.uv]")
     output.verbatim("[raw] text")
 
     # THEN progress went to stdout and problems to stderr, each with its mark
     assert stdout.getvalue() == "hello\n✓ done\n"
-    assert stderr.getvalue() == "! careful\n✗ broken\n[raw] text\n"
+    assert stderr.getvalue() == "! careful\n✗ broken [tool.uv]\n[raw] text\n"

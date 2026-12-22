@@ -4,6 +4,7 @@ import pathlib
 
 from mothership.adapters.clients.process_runner import ProcessRunner
 from mothership.application import results
+from mothership.domain import models
 
 
 class GitClient:
@@ -41,3 +42,31 @@ class GitClient:
             ToolNotFoundError: If git is not installed.
         """
         return self._runner.run("git", "init", "--initial-branch=main", cwd=path)
+
+    def author(self, path: pathlib.Path) -> models.Author | None:
+        """Return the configured `user.name` and `user.email`.
+
+        Args:
+            path: The directory whose git configuration counts.
+
+        Returns:
+            The author, or None if no name is set or git is not installed.
+        """
+        name = self._runner.output("git", "config", "user.name", cwd=path)
+        if name is None:
+            return None
+        email = self._runner.output("git", "config", "user.email", cwd=path)
+        return models.Author(name, email or "")
+
+    def repository_url(self, path: pathlib.Path) -> models.RepositoryUrl | None:
+        """Return the web address of the `origin` remote.
+
+        Args:
+            path: A directory in the repository.
+
+        Returns:
+            The address, or None without git, a repository, an `origin` remote, or a
+            remote that maps to a web address.
+        """
+        remote = self._runner.output("git", "remote", "get-url", "origin", cwd=path)
+        return None if remote is None else models.RepositoryUrl.from_remote(remote)

@@ -1,0 +1,60 @@
+[project]
+name = "{{ name }}"
+version = "{{ version }}"
+description = {{ description | toml }}
+readme = "README.md"
+requires-python = ">={{ python }}"
+{% if author_name %}
+authors = [{ name = {{ author_name | toml }}{% if author_email %}, email = {{ author_email | toml }}{% endif %} }]
+{% endif %}
+classifiers = [
+{% for classifier in classifiers %}
+    {{ classifier | toml }},
+{% endfor %}
+]
+dependencies = []
+{% if repository_url and "wheel" in deploy %}
+
+[project.urls]
+Repository = {{ repository_url | toml }}
+{% endif %}
+
+[build-system]
+requires = [{{ build_backend | toml }}]
+build-backend = "uv_build"
+
+# --- mothership -------------------------------------------------------------
+[tool.mothership]
+# How this member is deployed: wheel, image and/or bundle; [] if it is not.
+deploy = {{ deploy | tojson }}
+
+# --- versioning -------------------------------------------------------------
+# bump-my-version, run in this directory: `uv run bump-my-version bump minor`.
+# The bump level of the next release is in {{ scope_file }}.
+[tool.bumpversion]
+current_version = "{{ version }}"
+commit = true
+tag = true
+tag_name = {{ tag_name | toml }}
+tag_message = "{{ name }} {new_version}"
+message = "chore(release): {{ name }} {current_version} → {new_version}"
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+# Moves the entries under [Unreleased] into a section for the new version.
+[[tool.bumpversion.files]]
+filename = {{ changelog | toml }}
+search = "## [Unreleased]"
+replace = """## [Unreleased]
+
+## [{new_version}] - {now:%Y-%m-%d}"""
+
+# Resets the release scope once it is released.
+[[tool.bumpversion.files]]
+filename = {{ scope_file | toml }}
+search = "{{ scope_variable }}=(patch|minor|major)"
+replace = "{{ scope_variable }}=placeholder"
+regex = true
