@@ -131,6 +131,11 @@ interface is the `mother` / `uv-mothership` command and the `[tool.mothership]` 
 - [ ] `version`: validate changelogs and scopes, bump affected members, tag
 - [ ] `check`: run configured quality gates per member (`[tool.mothership.checks]`)
 - [ ] `test`: per-member pytest with combined coverage
+- [ ] Per-member test environments: each member's tests get the env vars from its own
+  `pyproject.toml`, kept apart from other members', also when an IDE discovers and runs
+  tests from the root (no dummy root `.env`)
+- [ ] `build --locked`: member wheels whose `Requires-Dist` pins the versions in `uv.lock`
+  instead of the ranges in `pyproject.toml`, so a deployable installs what was tested
 - [ ] `hooks`: wire checks into prek / pre-commit
 - [ ] `detach`: move a member into its own repository with its history
 - [ ] `adopt`: move an existing repository into the mothership monorepo
