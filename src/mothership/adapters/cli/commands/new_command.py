@@ -45,9 +45,7 @@ class NewCommand(base.CliCommand):
             workspace = use_case.workspace(pathlib.Path.cwd())
         if ask:
             self._intro(workspace)
-        path = commands.MEMBER.parsed_by(
-            lambda raw: workspace.check_new_member(models.MemberPath.parse(raw))
-        ).resolve(member, ask=ask, output=self._output)
+        path = self._member(workspace, member, ask=ask)
         kinds = commands.DEPLOY.with_default(str(workspace.default_deploy(path.group))).resolve(
             deploy, ask=ask, output=self._output
         )
@@ -81,6 +79,34 @@ class NewCommand(base.CliCommand):
         self._output.info(f"\n🛸 [bold]A new member for the workspace in[/bold] {root}")
         patterns = ", ".join(workspace.patterns) or "none yet"
         self._output.info(f"[dim]Members live in:[/dim] {escape(patterns)}\n")
+
+    def _member(
+        self, workspace: models.Workspace, given: str | None, *, ask: bool
+    ) -> models.MemberPath:
+        """Get the new member: from the argument, else a prompt; a new group is confirmed.
+
+        A group the workspace does not cover yet is easily a typo (`apss/web`), so an
+        interactive run asks before creating it, and asks for the member again on no.
+
+        Args:
+            workspace: The workspace, which the member is checked against.
+            given: The `MEMBER` argument, or None.
+            ask: Whether prompting is allowed; without it a new group is created as given.
+
+        Returns:
+            The member path.
+        """
+        question = commands.MEMBER.parsed_by(
+            lambda raw: workspace.check_new_member(models.MemberPath.parse(raw))
+        )
+        path = question.resolve(given, ask=ask, output=self._output)
+        while ask and not workspace.covers(path.directory):
+            group = path.group
+            prompt = f"'{group}' is a new group: create {group}/ and add {group}/* to the members?"
+            if typer.confirm(prompt, default=False):
+                break
+            path = question.resolve(None, ask=ask, output=self._output)
+        return path
 
     def _dependents(
         self, workspace: models.Workspace, given: str | None, *, ask: bool

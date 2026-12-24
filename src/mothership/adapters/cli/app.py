@@ -39,7 +39,7 @@ class MothershipCli:
             help=HELP,
             no_args_is_help=True,
             add_completion=False,
-            rich_markup_mode="rich",
+            rich_markup_mode="markdown",
         )
         self.app.callback()(self._root_callback())
         self.app.command("init", help="Create a new uv workspace monorepo, managed by mothership.")(

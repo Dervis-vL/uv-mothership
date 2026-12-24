@@ -106,6 +106,47 @@ def test_new_in_a_new_group(nostromo: pathlib.Path, new: Callable[..., testing.R
     assert "  uv sync\n" in result.output
 
 
+def test_new_asks_before_creating_a_group(
+    nostromo: pathlib.Path, new: Callable[..., testing.Result]
+) -> None:
+    """A new group is confirmed first; no (the default) asks for the member again."""
+    # GIVEN a workspace with apps, libs and services, and a typo in the group
+    answers = [
+        "",  # the new group apss: no, the default
+        "apps/web",  # the corrected member
+        "",  # the group's default deploy kinds
+        "",  # no description
+        "y",  # confirm
+    ]
+
+    # WHEN adding apss/web interactively
+    result = new("apss/web", "--no-sync", input="\n".join(answers) + "\n")
+
+    # THEN it asked about the group, and the member went into apps instead
+    assert result.exit_code == 0, result.output
+    assert "'apss' is a new group: create apss/ and add apss/* to the members? [y/N]" in (
+        result.output
+    )
+    assert (nostromo / "apps" / "web" / "pyproject.toml").is_file()
+    assert not (nostromo / "apss").exists()
+    assert "apss" not in (nostromo / "pyproject.toml").read_text()
+
+
+def test_new_creates_a_confirmed_group(
+    nostromo: pathlib.Path, new: Callable[..., testing.Result]
+) -> None:
+    """Saying yes to a new group creates the member there, and asks nothing about it again."""
+    # GIVEN a workspace whose members are apps, libs and services
+
+    # WHEN adding tools/codegen interactively and saying yes to every question
+    result = new("tools/codegen", "--no-sync", input="y\n\n\ny\n")
+
+    # THEN the group was asked about once and added to the members
+    assert result.exit_code == 0, result.output
+    assert result.output.count("is a new group") == 1
+    assert _toml(nostromo)["tool"]["uv"]["workspace"]["members"][-1] == "tools/*"
+
+
 def test_new_interactive_reprompts_until_valid(
     nostromo: pathlib.Path, new: Callable[..., testing.Result]
 ) -> None:
@@ -141,10 +182,11 @@ def test_new_interactive_reprompts_until_valid(
 
 def test_new_can_be_declined(nostromo: pathlib.Path, new: Callable[..., testing.Result]) -> None:
     """Declining the confirmation creates and edits nothing."""
-    # GIVEN an empty workspace: only deploy kinds, description and confirmation are asked
+    # GIVEN an empty workspace: only the new group, deploy kinds, description and
+    # confirmation are asked
 
-    # WHEN declining after taking the defaults
-    result = new("tools/codegen", input="\n\nn\n")
+    # WHEN accepting the new group, taking the defaults and declining at the end
+    result = new("tools/codegen", input="y\n\n\nn\n")
 
     # THEN nothing was created or edited
     assert result.exit_code == 1

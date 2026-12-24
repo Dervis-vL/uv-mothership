@@ -106,6 +106,11 @@ added to the root `pyproject.toml`.
   appended there too, so the new member's tests run with the rest.
 - Given a path the workspace's `exclude` list matches, then it stops: the member would not
   be part of the workspace.
+- Given an interactive run, when the member's group is new (from the argument or the
+  prompt), then I am asked `'tools' is a new group: create tools/ and add tools/* to the
+  members? [y/N]` before anything else. No, the default, asks for the member again, so a
+  typo (`apss/web`) costs one retry instead of all my answers. `-y` creates the group
+  without asking.
 - The plan shown before confirming lists these edits to the root `pyproject.toml`.
 
 ## NEW-4: Use mothership's default template and the project's config

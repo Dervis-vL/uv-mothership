@@ -20,3 +20,4 @@ reason.
 | `mother init`: create a workspace | [init.md](init.md) |
 | `mother new`: add a member | [new.md](new.md) |
 | `mother show`: list the workspace (planned) | [show.md](show.md) |
+| `mother templates`: start your own member templates (planned) | [templates.md](templates.md) |

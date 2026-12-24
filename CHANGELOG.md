@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format follows
   bump-my-version settings), source, test, `CHANGELOG.md` and `release_scope.env`, fills
   them in from the workspace (`.python-version`, `[tool.mothership.release]`, the git
   author), and runs `uv sync`. `--dependents` makes existing members depend on it, and a
-  new group is added to the workspace members.
+  new group is added to the workspace members, after you confirm it (a typo in the group
+  asks for the member again).
 - `mother new --deploy`: say how a member ships (`wheel`, `image`, `bundle` or `none`).
   The kinds are recorded in the member's `[tool.mothership] deploy` and set its
   classifiers (`Private :: Do Not Upload` for anything that is not a wheel). An `image`
@@ -30,7 +31,8 @@ All notable changes to this project are documented here. The format follows
 
 - CI pipeline and documentation.
 - Error messages that contain square brackets (`[tool.uv.workspace]`) are printed in
-  full instead of losing the bracketed text.
+  full instead of losing the bracketed text. The same goes for `--help`, which lost
+  `[tool.mothership.groups]` and `[tool.mothership.new]`.
 
 ## [0.2.0] - 2026-12-21
 

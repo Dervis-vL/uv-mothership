@@ -127,6 +127,8 @@ interface is the `mother` / `uv-mothership` command and the `[tool.mothership]` 
 - [x] `init`: create a workspace root
 - [x] `new`: add a member (`CHANGELOG.md`, `release_scope.env`, `[tool.bumpversion]`)
 - [ ] `members`: list members, modules and deployables
+- [ ] `templates copy`: copy mothership's member templates into your project as a starting
+  point for your own
 - [ ] `changed` / `affected`: members changed since their last tag, plus dependents
 - [ ] `version`: validate changelogs and scopes, bump affected members, tag
 - [ ] `check`: run configured quality gates per member (`[tool.mothership.checks]`)
