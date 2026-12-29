@@ -18,7 +18,7 @@ def test_spec_defaults() -> None:
 
     # THEN every other choice is its default
     assert spec.python == values.PythonVersion(constants.PYTHON_OPTION.default)
-    assert spec.groups == values.MemberGroups(constants.GROUPS_OPTION.default)
+    assert spec.groups == values.GroupNames(constants.GROUPS_OPTION.default)
     assert spec.coverage == values.CoverageThreshold(constants.COVERAGE_OPTION.default)
 
 
@@ -28,7 +28,7 @@ def test_template_context_holds_plain_values() -> None:
     spec = workspace_spec.WorkspaceSpec(
         name=values.ProjectName("nostromo"),
         python=values.PythonVersion("3.13"),
-        groups=values.MemberGroups(("libs",)),
+        groups=values.GroupNames(("libs",)),
         coverage=values.CoverageThreshold(95),
     )
 

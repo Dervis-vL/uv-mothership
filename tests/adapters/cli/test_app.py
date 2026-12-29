@@ -34,8 +34,24 @@ def test_no_args_shows_help(
     # WHEN running it without arguments
     result = runner.invoke(app, [])
 
-    # THEN the help lists the init command
+    # THEN the help lists the commands
     assert "init" in result.output
+    assert "new" in result.output
+
+
+def test_help_keeps_square_brackets(
+    runner: testing.CliRunner, make_cli: Callable[..., cli.MothershipCli]
+) -> None:
+    """Help text shows TOML table names in square brackets instead of eating them as markup."""
+    # GIVEN the CLI, whose new options name [tool.mothership] tables in their help
+    app = make_cli().app
+
+    # WHEN asking for the help of new
+    result = runner.invoke(app, ["new", "--help"])
+
+    # THEN the table names are printed as written
+    assert "[tool.mothership.groups]" in result.output
+    assert "[tool.mothership.new]" in result.output
 
 
 def test_main_entry_point(

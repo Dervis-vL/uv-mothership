@@ -40,3 +40,30 @@ def test_from_option_takes_the_flag_label_and_parser() -> None:
     assert built.option == "--ship"
     assert built.label == "Ship"
     assert built.parse("Sulaco") == models.ProjectName("sulaco")
+
+
+def test_from_argument_takes_the_name_label_and_default() -> None:
+    """A question for an argument is named after it in errors and has its label."""
+    # GIVEN a positional argument
+    arg = models.Argument(name="SHIP", label="Which ship", help="The ship.")
+
+    # WHEN building a question from it
+    built = question.Question.from_argument(arg, models.ProjectName.parse)
+
+    # THEN the question has the argument's name, label and empty default
+    assert (built.option, built.label, built.default) == ("SHIP", "Which ship", "")
+    assert built.parse("Sulaco") == models.ProjectName("sulaco")
+
+
+def test_parsed_by_swaps_only_the_parser() -> None:
+    """A question parsed by another function keeps its flag, label and default."""
+    # GIVEN a question that parses project names
+    opt = models.Option(flag="--ship", label="Ship", help="Ship.", default="nostromo")
+    original = question.Question.from_option(opt, models.ProjectName.parse)
+
+    # WHEN giving it a parser that measures the answer
+    measuring = original.parsed_by(len)
+
+    # THEN only the parser changed
+    assert (measuring.option, measuring.label, measuring.default) == ("--ship", "Ship", "nostromo")
+    assert measuring.parse("sulaco") == 6

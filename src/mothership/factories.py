@@ -32,3 +32,18 @@ class UseCaseFactory:
             package_manager=adapters.UvClient(self._runner),
             mothership_version=__version__,
         )
+
+    def new_member(self) -> use_cases.NewMemberUseCase:
+        """Build the use case behind `mother new`.
+
+        Returns:
+            The use case, wired to the workspace's pyproject files, the local disk,
+            Jinja, git and uv.
+        """
+        return use_cases.NewMemberUseCase(
+            workspaces=adapters.PyprojectWorkspaceRepository(),
+            file_system=adapters.LocalFileSystem(),
+            renderer=adapters.JinjaTemplateRenderer(),
+            version_control=adapters.GitClient(self._runner),
+            package_manager=adapters.UvClient(self._runner),
+        )

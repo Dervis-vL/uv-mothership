@@ -1,12 +1,12 @@
 """What the user chose for a new workspace."""
 
-from dataclasses import dataclass, field
+import dataclasses
 
 from mothership.domain import constants
 from mothership.domain.models import values
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class WorkspaceSpec:
     """Everything the user decides about a new workspace root.
 
@@ -18,13 +18,13 @@ class WorkspaceSpec:
     """
 
     name: values.ProjectName
-    python: values.PythonVersion = field(
+    python: values.PythonVersion = dataclasses.field(
         default_factory=lambda: values.PythonVersion(constants.PYTHON_OPTION.default)
     )
-    groups: values.MemberGroups = field(
-        default_factory=lambda: values.MemberGroups(constants.GROUPS_OPTION.default)
+    groups: values.GroupNames = dataclasses.field(
+        default_factory=lambda: values.GroupNames(constants.GROUPS_OPTION.default)
     )
-    coverage: values.CoverageThreshold = field(
+    coverage: values.CoverageThreshold = dataclasses.field(
         default_factory=lambda: values.CoverageThreshold(constants.COVERAGE_OPTION.default)
     )
 

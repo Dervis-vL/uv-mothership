@@ -35,3 +35,18 @@ def test_tool_not_found_error_names_the_tool() -> None:
     assert isinstance(missing, exceptions.MothershipError)
     assert missing.tool == "uv"
     assert str(missing) == "uv not found"
+
+
+def test_workspace_not_found_error_suggests_init() -> None:
+    """Outside a workspace, the error names the directory and suggests `mother init`."""
+    # GIVEN a directory that is not in a workspace
+    start = pathlib.PurePath("/lv-426")
+
+    # WHEN raising that no workspace was found
+    missing = exceptions.WorkspaceNotFoundError(start)
+
+    # THEN the error names the directory and the way out
+    assert isinstance(missing, exceptions.MothershipError)
+    assert missing.start == start
+    assert str(missing).startswith("No uv workspace found in /lv-426 or its parents")
+    assert "mother init" in str(missing)

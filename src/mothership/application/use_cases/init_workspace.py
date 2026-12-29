@@ -1,7 +1,6 @@
 """Create a new workspace root: ``uvx uv-mothership init`` or ``mother init``."""
 
 import pathlib
-from collections.abc import Callable
 
 from mothership.application import ports, results
 from mothership.domain import enums, exceptions, models
@@ -39,7 +38,7 @@ class InitWorkspaceUseCase:
         self._package_manager = package_manager
         self._mothership_version = mothership_version
 
-    def plan(self, root: pathlib.Path, spec: models.WorkspaceSpec) -> models.ScaffoldPlan:
+    def plan(self, root: pathlib.Path, spec: models.WorkspaceSpec) -> models.WorkspacePlan:
         """Decide every file to create, without touching the disk.
 
         Args:
@@ -54,16 +53,17 @@ class InitWorkspaceUseCase:
         """
         context = {
             **spec.template_context(),
+            **models.ReleaseConfig().template_context(),
             "uv_version": self._package_manager.version(),
             "mothership_version": self._mothership_version,
         }
         rendered = self._renderer.render(enums.TemplateKind.WORKSPACE, context)
-        plan = models.ScaffoldPlan.for_workspace(root, spec, rendered)
+        plan = models.WorkspacePlan.build(root, spec, rendered)
         self._ensure_no_conflicts(plan)
         return plan
 
     def execute(
-        self, plan: models.ScaffoldPlan, *, init_git: bool, sync: bool
+        self, plan: models.WorkspacePlan, *, init_git: bool, sync: bool
     ) -> results.InitWorkspaceResult:
         """Write the planned files, then run the optional steps.
 
@@ -92,7 +92,7 @@ class InitWorkspaceUseCase:
             sync=self._sync(plan.root) if sync else results.StepResult(enums.StepStatus.SKIPPED),
         )
 
-    def _ensure_no_conflicts(self, plan: models.ScaffoldPlan) -> None:
+    def _ensure_no_conflicts(self, plan: models.WorkspacePlan) -> None:
         """Refuse to go on if any planned file already exists: mothership never overwrites.
 
         Args:
@@ -116,7 +116,7 @@ class InitWorkspaceUseCase:
         """
         if self._version_control.is_repository(root):
             return results.StepResult(enums.StepStatus.NOT_NEEDED)
-        return self._run_step(lambda: self._version_control.init(root))
+        return results.StepResult.of(lambda: self._version_control.init(root))
 
     def _sync(self, root: pathlib.Path) -> results.StepResult:
         """Run `uv sync` in the new workspace.
@@ -127,22 +127,4 @@ class InitWorkspaceUseCase:
         Returns:
             The outcome.
         """
-        return self._run_step(lambda: self._package_manager.sync(root))
-
-    @staticmethod
-    def _run_step(step: Callable[[], results.CommandResult]) -> results.StepResult:
-        """Run an optional step, turning a missing tool or a failure into a result.
-
-        Args:
-            step: Calls the tool and returns its result.
-
-        Returns:
-            DONE, FAILED (with the tool's error output) or TOOL_MISSING.
-        """
-        try:
-            result = step()
-        except exceptions.ToolNotFoundError:
-            return results.StepResult(enums.StepStatus.TOOL_MISSING)
-        if not result.ok:
-            return results.StepResult(enums.StepStatus.FAILED, result.stderr.strip())
-        return results.StepResult(enums.StepStatus.DONE)
+        return results.StepResult.of(lambda: self._package_manager.sync(root))

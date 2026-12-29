@@ -4,6 +4,7 @@ import pathlib
 from typing import Protocol
 
 from mothership.application import results
+from mothership.domain import models
 
 
 class IVersionControl(Protocol):
@@ -32,5 +33,16 @@ class IVersionControl(Protocol):
 
         Raises:
             ToolNotFoundError: If the tool is not installed.
+        """
+        ...
+
+    def author(self, path: pathlib.Path) -> models.Author | None:
+        """Return who commits in a directory, to credit as a new member's author.
+
+        Args:
+            path: The directory whose configuration counts.
+
+        Returns:
+            The configured author, or None if no name is set or the tool is not installed.
         """
         ...

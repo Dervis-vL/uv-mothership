@@ -26,12 +26,25 @@ dev = [
 # Settings for `mothership` commands. These are the defaults; change what you need.
 [tool.mothership.release]
 # Every member has this file, saying how its next release bumps: patch, minor or major.
-scope-file = "release_scope.env"
-scope-variable = "RELEASE"
+scope-file = {{ scope_file | toml }}
+scope-variable = {{ scope_variable | toml }}
 # Every member keeps a changelog with an [Unreleased] section.
-changelog = "CHANGELOG.md"
+changelog = {{ changelog | toml }}
 # Git tag for a member release; {name} is the member's distribution name.
-tag-format = "{name}/v{version}"
+tag-format = {{ tag_format | toml }}
+
+# How members of each group are deployed by default: wheel, image and/or bundle.
+# `mother new` uses this unless you pass --deploy; groups not listed deploy nothing.
+[tool.mothership.groups]
+# apps = { deploy = ["image"] }
+# libs = { deploy = ["wheel"] }
+
+# Settings for `mother new`.
+[tool.mothership.new]
+# Your own member template layers, relative to this file: member/ replaces the base,
+# member-image/ (member-wheel/, member-bundle/) what each deploy kind adds.
+# Layers you leave out are mothership's own.
+# templates = "templates"
 
 # --- pytest -----------------------------------------------------------------
 [tool.pytest]
