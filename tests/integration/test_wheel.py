@@ -244,3 +244,26 @@ class TestInstalledWheel:
         assert {"Dockerfile", "src/web/__main__.py", "tests/test_web_main.py"} <= set(files)
         toml = tomllib.loads((workspace / "apps" / "web" / "pyproject.toml").read_text())
         assert toml["tool"]["mothership"]["deploy"] == ["image"]
+
+    def test_show_lists_the_workspace(
+        self, mother: InstalledMother, tmp_path: pathlib.Path
+    ) -> None:
+        """`show` lists the members and deployables of a workspace made by the wheel."""
+        # GIVEN a workspace made by init, with an image member
+        workspace = tmp_path / "sulaco"
+        init = mother.run(
+            "mother", "init", str(workspace), "-y", "--no-git", "--no-sync", cwd=tmp_path
+        )
+        assert init.returncode == 0, init.stderr
+        new = mother.run(
+            "mother", "new", "apps/web", "--deploy", "image", "-y", "--no-sync", cwd=workspace
+        )
+        assert new.returncode == 0, new.stderr
+
+        # WHEN showing the workspace
+        result = mother.run("mother", "show", cwd=workspace)
+
+        # THEN web is listed as a member and as an image
+        assert result.returncode == 0, result.stderr
+        assert "web  0.0.0  image  apps/web" in result.stdout
+        assert "  image  web\n" in result.stdout
