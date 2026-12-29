@@ -91,7 +91,10 @@ class PyprojectWorkspaceRepository:
             ),
             templates=None if templates is None else pathlib.PurePosixPath(templates),
         )
-        return dataclasses.replace(found, members=self._members(found))
+        members = self._projects(found, excluded=False)
+        return dataclasses.replace(
+            found, members=members, excluded=self._projects(found, excluded=True)
+        )
 
     def add_group(self, workspace: models.Workspace, group: str) -> None:
         """Add `<group>/*` to the workspace members, and the group to pytest's `testpaths`.
@@ -149,30 +152,55 @@ class PyprojectWorkspaceRepository:
         sources[dependency.value] = tomlkit.parse("source = { workspace = true }\n")["source"]
         path.write_text(tomlkit.dumps(document), encoding="utf-8")
 
-    def _members(self, workspace: models.Workspace) -> tuple[models.Member, ...]:
-        """Find the members: directories the globs match, with a named `[project]`.
+    def _projects(
+        self, workspace: models.Workspace, *, excluded: bool
+    ) -> tuple[models.Member, ...]:
+        """Find the projects the `members` globs match: directories with a named `[project]`.
 
         Args:
             workspace: The workspace, without members yet.
+            excluded: False for the members, True for the projects `exclude` takes out.
 
         Returns:
-            The members, sorted by path.
+            The projects, sorted by path.
         """
         found: dict[pathlib.PurePosixPath, models.Member] = {}
         for pattern in workspace.patterns:
             for directory in workspace.root.glob(pattern):
                 path = pathlib.PurePosixPath(directory.relative_to(workspace.root).as_posix())
                 pyproject = directory / constants.PYPROJECT
-                if workspace.excludes(path) or not pyproject.is_file():
-                    continue
-                data = self._read(pyproject)
-                name = data.get("project", {}).get("name")
-                if isinstance(name, str):
-                    deploy = self._tool(data, "mothership").get("deploy", [])
-                    found[path] = models.Member(
-                        models.ProjectName.parse(name), path, self._deploy(deploy, pyproject)
-                    )
+                if workspace.excludes(path) is excluded and pyproject.is_file():
+                    member = self._member(path, pyproject)
+                    if member is not None:
+                        found[path] = member
         return tuple(found[path] for path in sorted(found))
+
+    def _member(self, path: pathlib.PurePosixPath, pyproject: pathlib.Path) -> models.Member | None:
+        """Read one project: its name, version and deploy kinds.
+
+        Args:
+            path: Its directory relative to the root.
+            pyproject: Its `pyproject.toml`.
+
+        Returns:
+            The project, or None if it has no `[project].name`.
+
+        Raises:
+            ConfigError: If the file is not valid TOML, or its deploy kinds are unknown.
+        """
+        data = self._read(pyproject)
+        project = data.get("project", {})
+        name = project.get("name")
+        if not isinstance(name, str):
+            return None
+        version = project.get("version")
+        deploy = self._tool(data, "mothership").get("deploy", [])
+        return models.Member(
+            models.ProjectName.parse(name),
+            path,
+            self._deploy(deploy, pyproject),
+            version=version if isinstance(version, str) else None,
+        )
 
     @classmethod
     def _group(cls, name: str, table: object, where: pathlib.Path) -> models.Group:

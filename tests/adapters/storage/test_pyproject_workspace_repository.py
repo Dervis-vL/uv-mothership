@@ -138,6 +138,30 @@ def test_get_reads_the_members_and_the_config(
     )
 
 
+def test_get_reads_versions_and_excluded_projects(
+    repo: repository.PyprojectWorkspaceRepository, nostromo: pathlib.Path
+) -> None:
+    """Members carry their version, and projects that `exclude` takes out are kept apart."""
+    # GIVEN web at 1.2.0, data-utils with a dynamic version, and legacy-io excluded
+    _write(nostromo / "apps/web/pyproject.toml", '[project]\nname = "web"\nversion = "1.2.0"\n')
+    _write(
+        nostromo / "libs/data_utils/pyproject.toml",
+        '[project]\nname = "data-utils"\ndynamic = ["version"]\n',
+    )
+
+    # WHEN reading the workspace
+    workspace = repo.get(nostromo)
+
+    # THEN the members have their versions, and legacy-io is excluded, not a member
+    assert [(str(m.name), m.version) for m in workspace.members] == [
+        ("web", "1.2.0"),
+        ("data-utils", None),
+    ]
+    assert workspace.excluded == (
+        models.Member(models.ProjectName("legacy-io"), pathlib.PurePosixPath("libs/legacy_io")),
+    )
+
+
 @pytest.mark.parametrize("python_version", [None, "system\n"], ids=["missing", "no-version"])
 def test_get_without_a_python_version(
     repo: repository.PyprojectWorkspaceRepository,
