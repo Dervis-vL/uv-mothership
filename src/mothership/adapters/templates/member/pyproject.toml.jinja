@@ -13,11 +13,6 @@ classifiers = [
 {% endfor %}
 ]
 dependencies = []
-{% if repository_url and "wheel" in deploy %}
-
-[project.urls]
-Repository = {{ repository_url | toml }}
-{% endif %}
 
 [build-system]
 requires = [{{ build_backend | toml }}]

@@ -25,14 +25,13 @@ NOSTROMO = workspace.Workspace(
 
 def test_context_has_exactly_the_documented_variables() -> None:
     """The template context has one value per documented member variable, and no more."""
-    # GIVEN a spec, a workspace with one member, an author and a repository
+    # GIVEN a spec, a workspace with one member and an author
 
     # WHEN building the template context
     context = SPEC.template_context(
         workspace=NOSTROMO,
         author=values.Author("Ellen Ripley", "ripley@nostromo.test"),
         build_backend=values.BuildBackend("0.13.15"),
-        repository=values.RepositoryUrl("https://github.com/weyland/nostromo"),
     )
 
     # THEN it has every documented variable, filled from the spec, workspace and tools
@@ -58,23 +57,22 @@ def test_context_has_exactly_the_documented_variables() -> None:
             "Programming Language :: Python :: 3.13",
             "Typing :: Typed",
         ],
-        "repository_url": "https://github.com/weyland/nostromo",
         "members": ["apps/web", "libs/data_utils"],
     }
 
 
-def test_context_without_author_uv_or_repository() -> None:
-    """Without a known author, uv version or repository, those variables are empty."""
-    # GIVEN no author, uv version or repository
+def test_context_without_author_or_uv() -> None:
+    """Without a known author or uv version, those variables are empty."""
+    # GIVEN no author and no uv version
 
     # WHEN building the template context
     context = SPEC.template_context(
-        workspace=NOSTROMO, author=None, build_backend=values.BuildBackend(), repository=None
+        workspace=NOSTROMO, author=None, build_backend=values.BuildBackend()
     )
 
     # THEN they are empty and the build backend unpinned
     assert [context[key] for key in ("author_name", "author_email", "uv_version")] == [""] * 3
-    assert (context["repository_url"], context["build_backend"]) == ("", "uv_build")
+    assert context["build_backend"] == "uv_build"
 
 
 @pytest.mark.parametrize(

@@ -57,7 +57,11 @@ pizza-map/
 
 The root `pyproject.toml` is a virtual workspace root: it has no `[project]` table, holds no
 code and is never built. Project metadata (description, authors, `requires-python`) belongs
-to the members. Its `dev` dependency group holds `uv-mothership`, `pytest`, `pytest-env`,
+to the members. Until the first member exists, uv therefore warns
+``No `requires-python` value found in the workspace. Defaulting to `>=3.14`.``: that is
+expected, uses the version in `.python-version`, and stops once you add a member.
+
+The root's `dev` dependency group holds `uv-mothership`, `pytest`, `pytest-env`,
 `pytest-cov` and `bump-my-version`.
 
 ## Add a member
@@ -90,7 +94,7 @@ The deploy kinds are recorded in the member's `pyproject.toml`
 | Kind | What ships | What `new` adds |
 | --- | --- | --- |
 | `none` | nothing on its own (e.g. a service used inside an app image) | `Private :: Do Not Upload` |
-| `wheel` | a wheel for a package index | `Typing :: Typed`, `[project.urls]` from the git remote |
+| `wheel` | a wheel for a package index | `Typing :: Typed` |
 | `image` | a container image | a `Dockerfile`, `__main__.py`, `Private :: Do Not Upload` |
 | `bundle` | its wheel plus its workspace dependencies (e.g. a Databricks job) | `Private :: Do Not Upload` |
 

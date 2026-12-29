@@ -46,15 +46,3 @@ class IVersionControl(Protocol):
             The configured author, or None if no name is set or the tool is not installed.
         """
         ...
-
-    def repository_url(self, path: pathlib.Path) -> models.RepositoryUrl | None:
-        """Return the web address of the repository a directory is in.
-
-        Args:
-            path: A directory in the repository.
-
-        Returns:
-            The address of the `origin` remote, or None if there is none, it cannot be
-            turned into a web address, or the tool is not installed.
-        """
-        ...

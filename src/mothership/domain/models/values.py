@@ -333,49 +333,6 @@ class MemberPath:
 
 
 @dataclass(frozen=True, slots=True)
-class RepositoryUrl:
-    """The web address of a git repository, e.g. `https://github.com/owner/repo`.
-
-    Attributes:
-        value: The `https://` address, without credentials or a `.git` suffix.
-    """
-
-    value: str
-
-    _HTTPS: ClassVar[re.Pattern[str]] = re.compile(r"https://(?:[^@/]+@)?(?P<rest>[^@\s]+)")
-    _SSH: ClassVar[re.Pattern[str]] = re.compile(
-        r"(?:ssh://)?[\w.-]+@(?P<host>[\w.-]+)[:/](?P<path>[^:\s]+)"
-    )
-    _UNMAPPABLE: ClassVar[tuple[str, ...]] = ("ssh.dev.azure.com", "vs-ssh.visualstudio.com")
-    """SSH hosts whose web address is not the SSH path, e.g. Azure DevOps."""
-
-    @classmethod
-    def from_remote(cls, remote: str) -> Self | None:
-        """Turn a git remote URL into the repository's web address.
-
-        Args:
-            remote: E.g. `git@github.com:owner/repo.git` or `https://github.com/owner/repo`.
-
-        Returns:
-            The web address, or None if it cannot be worked out from the remote.
-        """
-        remote = remote.strip()
-        https = cls._HTTPS.fullmatch(remote)
-        ssh = cls._SSH.fullmatch(remote)
-        if https is not None:
-            rest = https.group("rest")
-        elif ssh is not None and ssh.group("host") not in cls._UNMAPPABLE:
-            rest = f"{ssh.group('host')}/{ssh.group('path')}"
-        else:
-            return None
-        return cls("https://" + rest.removesuffix("/").removesuffix(".git"))
-
-    def __str__(self) -> str:
-        """Return the address."""
-        return self.value
-
-
-@dataclass(frozen=True, slots=True)
 class Author:
     """Who writes a new member, as `[project].authors` lists them.
 

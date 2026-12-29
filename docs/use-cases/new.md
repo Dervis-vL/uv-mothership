@@ -22,7 +22,6 @@ almost everything can be derived, so `new` asks for very little:
 | changelog, scope file, tag name | `[tool.mothership.release]` in the root `pyproject.toml` |
 | build backend | `uv_build`, pinned to the installed uv's minor version |
 | classifiers | the Python version, plus `Typing :: Typed` for a wheel or `Private :: Do Not Upload` otherwise |
-| `[project.urls]` | the git remote `origin`, for a wheel only |
 | deploy kinds | a question; the default comes from the group (`[tool.mothership.groups]`) |
 | description | a question; asked only if the template uses it |
 | dependents | a question, asked only if the workspace already has members |
@@ -190,7 +189,6 @@ uses.
   | `uv_version` | `0.13.15` (empty if unknown) |
   | `deploy` | `["image"]` (a list; empty for none) |
   | `classifiers` | `["Private :: Do Not Upload", "Programming Language :: Python :: 3", ...]` |
-  | `repository_url` | `https://github.com/weyland/nostromo` (empty if unknown) |
   | `members` | `["apps/web", "libs/data_utils"]`: every member's directory, the new one included |
 
   and the `toml` filter, which quotes a value as a TOML string (Jinja's own `tojson`
@@ -232,9 +230,8 @@ so that mothership knows later what to build and publish (`mother show`, SHOW-1)
   `[tool.mothership] deploy = ["image"]`. mothership writes this even when the project's
   base template leaves it out; given a template that writes other kinds, it stops before
   writing.
-- Given `wheel`, the member gets `Typing :: Typed` and, with a git remote, a
-  `[project.urls] Repository`. Given any other kinds, it gets `Private :: Do Not Upload`,
-  so PyPI refuses it if it is uploaded by mistake.
+- Given `wheel`, the member gets `Typing :: Typed`. Given any other kinds, it gets
+  `Private :: Do Not Upload`, so PyPI refuses it if it is uploaded by mistake.
 - Given `image`, the member also gets a `Dockerfile` (built from the workspace root),
   `src/<module>/__main__.py` as the container's entry point, and a test for it. The
   `Dockerfile` copies every member's `pyproject.toml`, because `uv sync --locked` needs
@@ -252,3 +249,8 @@ so that mothership knows later what to build and publish (`mother show`, SHOW-1)
   by hand. The reminder says what to add instead.
 - The bundled `Dockerfile` is a first version, taken from a reference monorepo; it will
   change as `build` takes shape.
+- Dropped: a wheel's `[project.urls] Repository`, guessed from the git remote `origin`.
+  The guess goes wrong for some remotes (an SSH remote on a custom port, Azure DevOps),
+  it would publish a private repository's address in a wheel's metadata, and it points
+  at the repository, not the member. Put `[project.urls]` in your own `member/` layer
+  (NEW-5) to have it.

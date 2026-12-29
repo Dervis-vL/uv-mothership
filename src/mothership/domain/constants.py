@@ -34,7 +34,6 @@ MEMBER_VARIABLES: Final[frozenset[str]] = frozenset(
         "tag_name",
         "deploy",
         "classifiers",
-        "repository_url",
         "uv_version",
         "members",
     }

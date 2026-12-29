@@ -14,7 +14,6 @@ from mothership.domain.models.values import (
     MemberPath,
     ProjectName,
     PythonVersion,
-    RepositoryUrl,
 )
 from mothership.domain.models.workspace import Group, Member, ReleaseConfig, Workspace
 from mothership.domain.models.workspace_plan import WorkspacePlan
@@ -38,7 +37,6 @@ __all__ = [
     "ProjectName",
     "PythonVersion",
     "ReleaseConfig",
-    "RepositoryUrl",
     "Workspace",
     "WorkspacePlan",
     "WorkspaceSpec",

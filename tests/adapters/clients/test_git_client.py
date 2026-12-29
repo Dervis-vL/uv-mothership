@@ -125,34 +125,3 @@ def test_without_git_there_is_no_author(tmp_path: pathlib.Path) -> None:
 
     # THEN there is none
     assert author is None
-
-
-def test_repository_url_from_origin(tmp_path: pathlib.Path) -> None:
-    """The repository's web address comes from the `origin` remote."""
-    # GIVEN a repository with an SSH origin
-    git = git_client.GitClient(process_runner.ProcessRunner())
-    git.init(tmp_path)
-    subprocess.run(
-        ["git", "remote", "add", "origin", "git@github.com:weyland/nostromo.git"],
-        cwd=tmp_path,
-        check=True,
-    )
-
-    # WHEN asking for the repository's web address
-    url = git.repository_url(tmp_path)
-
-    # THEN it is the HTTPS address
-    assert url == models.RepositoryUrl("https://github.com/weyland/nostromo")
-
-
-def test_repository_url_without_origin(tmp_path: pathlib.Path) -> None:
-    """Without an `origin` remote, there is no web address."""
-    # GIVEN a repository without remotes
-    git = git_client.GitClient(process_runner.ProcessRunner())
-    git.init(tmp_path)
-
-    # WHEN asking for the repository's web address
-    url = git.repository_url(tmp_path)
-
-    # THEN there is none
-    assert url is None

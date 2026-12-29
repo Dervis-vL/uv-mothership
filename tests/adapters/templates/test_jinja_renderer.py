@@ -170,7 +170,6 @@ def _member_context(deploy: str = "wheel", **overrides: object) -> dict[str, obj
         workspace=workspace.Workspace(root=pathlib.Path("/nostromo"), members=(web,)),
         author=values.Author("Ellen Ripley", "ripley@nostromo.test"),
         build_backend=values.BuildBackend("0.13.15"),
-        repository=values.RepositoryUrl("https://github.com/weyland/nostromo"),
     )
     return {**context, **overrides}
 
@@ -234,7 +233,6 @@ def test_member_pyproject() -> None:
             "Typing :: Typed",
         ],
         "dependencies": [],
-        "urls": {"Repository": "https://github.com/weyland/nostromo"},
     }
     assert toml["tool"]["mothership"] == {"deploy": ["wheel"]}
     assert toml["build-system"]["requires"] == ["uv_build>=0.13.15,<0.14"]
@@ -291,21 +289,18 @@ def test_member_without_description() -> None:
     assert files["README.md"].startswith("# data-utils\n\nA member")
 
 
-@pytest.mark.parametrize(
-    ("deploy", "repository_url"),
-    [("image", "https://github.com/weyland/nostromo"), ("wheel", "")],
-    ids=["not-a-wheel", "no-repository"],
-)
-def test_member_urls_only_for_a_wheel_with_a_repository(deploy: str, repository_url: str) -> None:
-    """`[project.urls]` is written only for a wheel, and only if the repository is known."""
-    # GIVEN a member that is not a wheel, or a wheel without a known repository
+@pytest.mark.parametrize("deploy", ["image", "bundle"])
+def test_member_that_is_not_a_wheel(deploy: str) -> None:
+    """A member that is not a wheel records its deploy kinds and is marked private."""
+    # GIVEN a member deployed as `deploy`
 
     # WHEN rendering its pyproject.toml
-    toml = tomllib.loads(_member(deploy=deploy, repository_url=repository_url)["pyproject.toml"])
+    toml = tomllib.loads(_member(deploy=deploy)["pyproject.toml"])
 
-    # THEN it has no urls, and records its deploy kinds
-    assert "urls" not in toml["project"]
+    # THEN it records its deploy kinds, may not be uploaded, and has no urls
     assert toml["tool"]["mothership"]["deploy"] == [deploy]
+    assert "Private :: Do Not Upload" in toml["project"]["classifiers"]
+    assert "urls" not in toml["project"]
 
 
 def test_image_layer() -> None:
