@@ -336,26 +336,3 @@ def test_build_backend_follows_the_uv_minor(uv_version: str | None, expected: st
 
     # THEN it is pinned below the next minor
     assert requirement == expected
-
-
-@pytest.mark.parametrize(
-    ("remote", "expected"),
-    [
-        ("git@github.com:weyland/nostromo.git", "https://github.com/weyland/nostromo"),
-        ("https://github.com/weyland/nostromo.git\n", "https://github.com/weyland/nostromo"),
-        ("https://token@gitlab.com/weyland/nostromo/", "https://gitlab.com/weyland/nostromo"),
-        ("ssh://git@codeberg.org/weyland/nostromo.git", "https://codeberg.org/weyland/nostromo"),
-        ("https://org@dev.azure.com/org/p/_git/r", "https://dev.azure.com/org/p/_git/r"),
-        ("git@ssh.dev.azure.com:v3/org/p/r", None),
-        ("/srv/git/nostromo.git", None),
-    ],
-)
-def test_repository_url_from_a_remote(remote: str, expected: str | None) -> None:
-    """HTTPS and SSH remotes become a web address; others (and Azure SSH) give none."""
-    # GIVEN a git remote: `remote`
-
-    # WHEN turning it into a web address
-    url = values.RepositoryUrl.from_remote(remote)
-
-    # THEN it is the address, without credentials or .git, or there is none
-    assert (None if url is None else str(url)) == expected

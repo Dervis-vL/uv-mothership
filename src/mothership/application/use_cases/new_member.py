@@ -123,7 +123,6 @@ class NewMemberUseCase:
             workspace=workspace,
             author=self._version_control.author(workspace.root),
             build_backend=models.BuildBackend(self._package_manager.version()),
-            repository=self._version_control.repository_url(workspace.root),
         )
         rendered: dict[pathlib.PurePosixPath, models.PlannedFile] = {}
         for layer in template.layers:

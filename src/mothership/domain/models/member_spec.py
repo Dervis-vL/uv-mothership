@@ -60,7 +60,6 @@ class MemberSpec:
         workspace: ws.Workspace,
         author: values.Author | None,
         build_backend: values.BuildBackend,
-        repository: values.RepositoryUrl | None,
     ) -> dict[str, object]:
         """Plain values for the member templates: the variables of `MEMBER_VARIABLES`.
 
@@ -69,7 +68,6 @@ class MemberSpec:
                 release config.
             author: Who writes the member, if known.
             build_backend: The build backend requirement.
-            repository: The repository's web address, if known.
 
         Returns:
             One plain value per template variable.
@@ -93,6 +91,5 @@ class MemberSpec:
             "tag_name": release.tag_name(self.name),
             "deploy": self.deploy.labels,
             "classifiers": self.classifiers(workspace.python),
-            "repository_url": "" if repository is None else repository.value,
             "members": [str(path) for path in sorted(members)],
         }

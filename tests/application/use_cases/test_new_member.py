@@ -143,11 +143,6 @@ class FakeVersionControl:
         assert path == ROOT
         return models.Author("Ellen Ripley", "ripley@nostromo.test")
 
-    def repository_url(self, path: pathlib.Path) -> models.RepositoryUrl | None:
-        """Return the nostromo repository for the workspace root."""
-        assert path == ROOT
-        return models.RepositoryUrl("https://github.com/weyland/nostromo")
-
 
 class FakePackageManager:
     """`IPackageManager` with a chosen sync outcome; `result=None` plays a machine without uv."""
@@ -305,7 +300,6 @@ def test_plan_renders_motherships_template_with_the_derived_values() -> None:
     assert context["name"] == "data-utils"
     assert context["author_name"] == "Ellen Ripley"
     assert context["build_backend"] == "uv_build>=0.13.15,<0.14"
-    assert context["repository_url"] == "https://github.com/weyland/nostromo"
     assert [str(path) for path in plan.paths] == [
         "libs/data_utils/CHANGELOG.md",
         "libs/data_utils/layer.txt",

@@ -117,3 +117,9 @@ not to fail if it cannot, so that the files I asked for are always there.
 
 - These steps are optional because `init` must work from `uvx` on a fresh machine, and
   because a failed `uv sync` (no network) should not hide that the workspace is ready.
+- Until the workspace has a member, uv warns ``No `requires-python` value found in the
+  workspace. Defaulting to `>=3.14`.`` (the version in `.python-version`). That is
+  expected: the virtual root has no `[project]` table to hold `requires-python` (INIT-3),
+  and the warning stops at the first member, which gets one from `new` (NEW-4).
+  `[tool.uv.dependency-groups] dev = { requires-python = ... }` does not silence it, so
+  `init` leaves it.

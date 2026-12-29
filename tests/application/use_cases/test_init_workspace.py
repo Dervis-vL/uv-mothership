@@ -83,10 +83,6 @@ class FakeVersionControl:
         """Not used by init: the root has no authors."""
         raise NotImplementedError(path)
 
-    def repository_url(self, path: pathlib.Path) -> models.RepositoryUrl | None:
-        """Not used by init."""
-        raise NotImplementedError(path)
-
 
 class FakePackageManager:
     """`IPackageManager` with a chosen outcome; `result=None` plays a machine without uv."""
