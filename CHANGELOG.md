@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `mother show`: see what the workspace you are in is made of: each group with its
+  members (name, version, deploy kinds, directory), the deployables per kind, and the
+  projects that `[tool.uv.workspace] exclude` takes out of the workspace, with the glob
+  that does.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

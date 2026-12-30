@@ -112,6 +112,49 @@ out is mothership's own. Files ending in `.jinja` (and all paths) are rendered w
 variables such as `{{ name }}` and `{{ module }}`, other files are copied as they are. See
 [docs/use-cases/new.md](docs/use-cases/new.md) for every variable and rule.
 
+## Show the workspace
+
+From anywhere inside the workspace:
+
+```console
+$ mother show
+
+🛸 Workspace nostromo /home/ripley/nostromo
+Python 3.14 · 3 members · 1 excluded
+
+Groups and members
+  apps/* (new members: image)
+    scanner     -      image          apps/scanner
+    web         1.2.0  image, bundle  apps/web
+  libs/*
+    data-utils  0.3.0  wheel          libs/data_utils
+  services/*
+    no members yet
+
+Deployables
+  wheel   data-utils
+  image   scanner, web
+  bundle  web
+
+Excluded (in a group, but not installed, locked or checked)
+  legacy-io   0.0.9  none           libs/legacy_io  (exclude: libs/legacy_*)
+```
+
+Each member shows its name, version (`-` if dynamic), deploy kinds and directory. To take
+a member out of the workspace without deleting it, while it is not ready yet or about to
+be removed, exclude it in the root `pyproject.toml`:
+
+```toml
+[tool.uv.workspace]
+members = ["apps/*", "libs/*", "services/*"]
+exclude = ["libs/legacy_io"]
+```
+
+uv then neither installs nor locks it, mothership leaves it out, and `show` lists it under
+`Excluded`. A root `testpaths` still collects its tests, so add `--ignore=libs/legacy_io`
+to the root pytest `addopts` until `mother test` runs tests per member. See
+[docs/use-cases/show.md](docs/use-cases/show.md).
+
 ### A tool, not a library
 
 uv-mothership is a command-line tool: add it as a dev dependency (`init` does) or run it
@@ -130,7 +173,7 @@ interface is the `mother` / `uv-mothership` command and the `[tool.mothership]` 
 
 - [x] `init`: create a workspace root
 - [x] `new`: add a member (`CHANGELOG.md`, `release_scope.env`, `[tool.bumpversion]`)
-- [ ] `members`: list members, modules and deployables
+- [x] `show`: groups, members with their versions, deployables and excluded projects
 - [ ] `templates copy`: copy mothership's member templates into your project as a starting
   point for your own
 - [ ] `changed` / `affected`: members changed since their last tag, plus dependents

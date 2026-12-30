@@ -8,7 +8,7 @@ import typer
 
 from mothership import __version__, factories
 from mothership.adapters.cli import console_output
-from mothership.adapters.cli.commands import init_command, new_command
+from mothership.adapters.cli.commands import init_command, new_command, show_command
 from mothership.domain import constants
 
 HELP = "🛸 The mother of all monorepos: tooling for Python monorepos on uv workspaces."
@@ -46,6 +46,11 @@ class MothershipCli:
             self._init
         )
         self.app.command("new", help="Add a member to the workspace you are in.")(self._new)
+        self.app.command(
+            "show",
+            help="Show the workspace you are in: its groups, members, deployables and the "
+            "projects excluded from it.",
+        )(self._show)
 
     def _root_callback(self) -> Callable[..., None]:
         """Build the callback for the top-level `--version` option.
@@ -191,6 +196,10 @@ class MothershipCli:
             yes=yes,
             sync=sync,
         )
+
+    def _show(self) -> None:
+        """Typer entry for `mother show`; see `ShowCommand.run`."""
+        show_command.ShowCommand(self._factory, self._output).run()
 
 
 def main() -> None:

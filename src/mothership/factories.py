@@ -47,3 +47,11 @@ class UseCaseFactory:
             version_control=adapters.GitClient(self._runner),
             package_manager=adapters.UvClient(self._runner),
         )
+
+    def show_workspace(self) -> use_cases.ShowWorkspaceUseCase:
+        """Build the use case behind `mother show`.
+
+        Returns:
+            The use case, wired to the workspace's pyproject files.
+        """
+        return use_cases.ShowWorkspaceUseCase(workspaces=adapters.PyprojectWorkspaceRepository())

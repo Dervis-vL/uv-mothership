@@ -185,3 +185,69 @@ def test_a_group_name_must_be_a_group_directory() -> None:
 
     # THEN the error says why
     assert "'Apps' is not a valid directory name" in str(exc.value)
+
+
+def test_members_by_pattern() -> None:
+    """Each members glob lists the members it finds, under the first glob that matches."""
+    # GIVEN web, which both apps/* and apps/web match, and a glob without members
+    ship = workspace.Workspace(
+        root=pathlib.Path("/sulaco"),
+        patterns=("apps/*", "apps/web", "libs/*", "services/*"),
+        members=(WEB, DATA),
+    )
+
+    # WHEN grouping the members by glob
+    grouped = ship.by_pattern()
+
+    # THEN every glob is there in order, web only under the first
+    assert grouped == {"apps/*": (WEB,), "apps/web": (), "libs/*": (DATA,), "services/*": ()}
+
+
+def test_deployables_per_kind() -> None:
+    """Deployables are listed per kind, in the kinds' order; kinds without members are left out."""
+    # GIVEN web as an image and a bundle, data-utils as a wheel, and core not deployed
+    web = workspace.Member(
+        values.ProjectName("web"), _path("apps/web"), enums.DeployKind.parse("bundle, image")
+    )
+    data = workspace.Member(
+        values.ProjectName("data-utils"), _path("libs/data_utils"), enums.DeployKind.WHEEL
+    )
+    core = workspace.Member(values.ProjectName("core"), _path("services/core"))
+    ship = workspace.Workspace(root=pathlib.Path("/sulaco"), members=(web, data, core))
+
+    # WHEN listing the deployables
+    deployables = ship.deployables()
+
+    # THEN each kind lists its members, wheel first, and core is in none
+    assert deployables == {
+        enums.DeployKind.WHEEL: (data,),
+        enums.DeployKind.IMAGE: (web,),
+        enums.DeployKind.BUNDLE: (web,),
+    }
+
+
+def test_no_deployables() -> None:
+    """A workspace whose members are not deployed has no deployables."""
+    # GIVEN members without deploy kinds
+
+    # WHEN listing the deployables
+    deployables = NOSTROMO.deployables()
+
+    # THEN there are none
+    assert deployables == {}
+
+
+@pytest.mark.parametrize(
+    ("raw", "glob"),
+    [("libs/legacy_io", "libs/legacy_*"), ("libs/data_utils", None)],
+    ids=["excluded", "member"],
+)
+def test_exclusion_names_the_glob(raw: str, glob: str | None) -> None:
+    """The exclude glob that takes a directory out of the workspace is named."""
+    # GIVEN a directory: `raw`
+
+    # WHEN asking which exclude glob matches it
+    found = NOSTROMO.exclusion(_path(raw))
+
+    # THEN it is that glob, or None
+    assert found == glob

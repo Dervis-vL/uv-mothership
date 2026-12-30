@@ -17,11 +17,13 @@ class Member:
         name: Its normalised distribution name, e.g. `data-utils`.
         path: Its directory relative to the workspace root, e.g. `libs/data_utils`.
         deploy: How it is deployed: `[tool.mothership] deploy` in its pyproject.toml.
+        version: Its `[project].version`, or None if it is dynamic or missing.
     """
 
     name: values.ProjectName
     path: pathlib.PurePosixPath
     deploy: enums.DeployKind = enums.DeployKind.NONE
+    version: str | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -97,6 +99,8 @@ class Workspace:
         patterns: `[tool.uv.workspace].members`: globs of member directories.
         exclude: `[tool.uv.workspace].exclude`: globs of directories that are not members.
         members: The members found on disk, sorted by path.
+        excluded: Projects a `members` glob matches but an `exclude` glob takes out of
+            the workspace, sorted by path: on disk, but not installed, locked or checked.
         python: The workspace Python from `.python-version`, e.g. `3.14`; without one,
             the default `init` writes.
         release: `[tool.mothership.release]`.
@@ -109,6 +113,7 @@ class Workspace:
     patterns: tuple[str, ...] = ()
     exclude: tuple[str, ...] = ()
     members: tuple[Member, ...] = ()
+    excluded: tuple[Member, ...] = ()
     python: str = dataclasses.field(default_factory=lambda: str(constants.PYTHON_OPTION.default))
     release: ReleaseConfig = dataclasses.field(default_factory=ReleaseConfig)
     groups: tuple[Group, ...] = ()
@@ -136,7 +141,7 @@ class Workspace:
         Returns:
             True if a `members` glob matches it and no `exclude` glob does.
         """
-        return self._matches_any(path=path, patterns=self.patterns) and not self.excludes(path)
+        return self._first_match(path, self.patterns) is not None and not self.excludes(path)
 
     def excludes(self, path: pathlib.PurePosixPath) -> bool:
         """Tell whether an `exclude` glob matches a directory.
@@ -147,7 +152,44 @@ class Workspace:
         Returns:
             True if the directory is excluded from the workspace.
         """
-        return self._matches_any(path=path, patterns=self.exclude)
+        return self.exclusion(path) is not None
+
+    def exclusion(self, path: pathlib.PurePosixPath) -> str | None:
+        """Return the `exclude` glob that takes a directory out of the workspace.
+
+        Args:
+            path: A directory relative to the root.
+
+        Returns:
+            The first `exclude` glob that matches it, or None if none does.
+        """
+        return self._first_match(path, self.exclude)
+
+    def by_pattern(self) -> dict[str, tuple[Member, ...]]:
+        """Group the members under the `members` glob that finds them.
+
+        Returns:
+            Every glob in order, with its members sorted by path; a member that several
+            globs match is under the first. A glob without members maps to `()`.
+        """
+        first = {member: self._first_match(member.path, self.patterns) for member in self.members}
+        return {
+            pattern: tuple(member for member in self.members if first[member] == pattern)
+            for pattern in self.patterns
+        }
+
+    def deployables(self) -> dict[enums.DeployKind, tuple[Member, ...]]:
+        """Return the members that ship, per deploy kind.
+
+        Returns:
+            Each kind that at least one member has (wheel, image, bundle, in that order),
+            with those members sorted by path. A member with several kinds is under each.
+        """
+        found = {
+            kind: tuple(member for member in self.members if kind in member.deploy)
+            for kind in enums.DeployKind
+        }
+        return {kind: members for kind, members in found.items() if members}
 
     def find(self, name: values.ProjectName) -> Member | None:
         """Return the member with a name.
@@ -205,8 +247,8 @@ class Workspace:
         return tuple(found)
 
     @staticmethod
-    def _matches_any(path: pathlib.PurePosixPath, patterns: Iterable[str]) -> bool:
-        """Tell whether a relative path matches one of some globs, part by part.
+    def _first_match(path: pathlib.PurePosixPath, patterns: Iterable[str]) -> str | None:
+        """Return the first of some globs that matches a relative path, part by part.
 
         `*`, `?` and `[...]` match within one path part, as in uv; `**` is not supported.
 
@@ -215,7 +257,7 @@ class Workspace:
             patterns: Globs relative to the root, e.g. `libs/*`.
 
         Returns:
-            True if any glob matches the whole path.
+            The first glob that matches the whole path, or None if none does.
         """
         for pattern in patterns:
             parts = pathlib.PurePosixPath(pattern).parts
@@ -223,5 +265,5 @@ class Workspace:
                 fnmatch.fnmatchcase(part, glob)
                 for part, glob in zip(path.parts, parts, strict=True)
             ):
-                return True
-        return False
+                return pattern
+        return None
